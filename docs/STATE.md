@@ -118,3 +118,7 @@ Bước 1 và Bước 2 DONE. Bước 3 đang kiểm chứng; không bắt đầ
 ## Step 3 remediation — run 51977072203
 - DNF conflict resolved. Pinned RPM and detached signature downloaded; GPG reported Good signature with expected fingerprint. Build failed because the VALIDSIG grep had no input file after redirecting GPG status to /tmp/signature.status.
 - Corrected status validation to read the actual status file and match the exact signer fingerprint. GPG exit code still mandatory; no bypass. E2E and provisioning not reached. Step 3 remains pending; no Step 4.
+
+## Step 3 remediation — run 51977475562
+- All five images built successfully; detached GPG signature and signer check passed; emulator container started and generated CA/credentials. Terraform fmt -check returned exit 3 on main.tf; validate/apply and E2E not reached. Cleanup passed.
+- Corrected HCL alignment; enabled fmt diff for actionable diagnostics. Added RPM key import and package signature check in addition to verified detached signature (previous RPM emitted NOKEY warning). Rebuild and full verification pending; no Step 4.

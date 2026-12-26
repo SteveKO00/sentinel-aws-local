@@ -9,11 +9,11 @@ terraform {
 }
 
 provider "aws" {
-  region                      = "us-east-1"
-  allowed_account_ids         = ["000000000000"]
-  skip_metadata_api_check     = true
-  skip_region_validation      = true
-  s3_use_path_style           = true
+  region                 = "us-east-1"
+  allowed_account_ids    = ["000000000000"]
+  skip_metadata_api_check= true
+  skip_region_validation = true
+  s3_use_path_style      = true
   endpoints {
     sts      = "https://127.0.0.1:9297"
     iam      = "https://127.0.0.1:9297"
@@ -75,7 +75,7 @@ resource "aws_iam_user_policy" "api" {
   name = "send-only"
   user = aws_iam_user.api.name
   policy = jsonencode({
-    Version = "2012-10-17"
+    Version   = "2012-10-17"
     Statement = [{ Effect = "Allow", Action = ["sqs:SendMessage"], Resource = aws_sqs_queue.events.arn }]
   })
 }
@@ -83,7 +83,7 @@ resource "aws_iam_user_policy" "worker" {
   name = "evidence-only"
   user = aws_iam_user.worker.name
   policy = jsonencode({
-    Version = "2012-10-17"
+    Version   = "2012-10-17"
     Statement = [
       { Effect = "Allow", Action = ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:ChangeMessageVisibility"], Resource = aws_sqs_queue.events.arn },
       { Effect = "Allow", Action = ["s3:PutObject", "s3:GetObject"], Resource = "${aws_s3_bucket.evidence.arn}/evidence/v1/*" },

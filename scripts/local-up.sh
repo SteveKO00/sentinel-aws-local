@@ -15,7 +15,7 @@ docker compose cp aws-emulator:/home/emulator/.aws/emulator/9297/ca.pem .local/c
 chmod 644 .local/ca.pem
 docker compose exec -T aws-emulator cat /home/emulator/.aws/emulator/9297/emulator_credentials > .local/emulator.credentials
 python3 scripts/runtime-env.py
-docker compose run --rm terraform fmt -check
+docker compose run --rm terraform fmt -check -diff
 docker compose run --rm terraform validate
 docker compose run --rm terraform apply -input=false -auto-approve -state=/runtime/terraform.tfstate
 docker compose run --rm -v "$PWD/.local:/runtime:rw" integration python /tests/bootstrap.py
