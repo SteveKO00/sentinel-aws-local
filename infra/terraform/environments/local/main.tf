@@ -1,0 +1,97 @@
+terraform {
+  required_version = "~> 1.12.0"
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "= 6.28.0"
+    }
+  }
+}
+
+provider "aws" {
+  region                      = "us-east-1"
+  allowed_account_ids         = ["000000000000"]
+  skip_metadata_api_check     = true
+  skip_region_validation      = true
+  s3_use_path_style           = true
+  endpoints {
+    sts      = "https://127.0.0.1:9297"
+    iam      = "https://127.0.0.1:9297"
+    sqs      = "https://127.0.0.1:9297"
+    s3       = "https://127.0.0.1:9297"
+    dynamodb = "https://127.0.0.1:9297"
+  }
+}
+
+resource "aws_sqs_queue" "dlq" {
+  name                      = "sentinel-dlq"
+  message_retention_seconds = 1209600
+}
+
+resource "aws_sqs_queue" "events" {
+  name                       = "sentinel-events"
+  visibility_timeout_seconds = 120
+  redrive_policy = jsonencode({
+    deadLetterTargetArn = aws_sqs_queue.dlq.arn
+    maxReceiveCount     = 3
+  })
+}
+
+resource "aws_s3_bucket" "evidence" {
+  bucket = "sentinel-evidence"
+}
+
+resource "aws_s3_bucket_public_access_block" "evidence" {
+  bucket                  = aws_s3_bucket.evidence.id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+resource "aws_dynamodb_table" "index" {
+  name         = "sentinel-index"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "source"
+  range_key    = "event_id"
+
+  attribute {
+    name = "source"
+    type = "S"
+  }
+  attribute {
+    name = "event_id"
+    type = "S"
+  }
+}
+
+resource "aws_iam_user" "api" {
+  name = "sentinel-ingestion"
+}
+resource "aws_iam_user" "worker" {
+  name = "sentinel-worker"
+}
+resource "aws_iam_user_policy" "api" {
+  name = "send-only"
+  user = aws_iam_user.api.name
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{ Effect = "Allow", Action = ["sqs:SendMessage"], Resource = aws_sqs_queue.events.arn }]
+  })
+}
+resource "aws_iam_user_policy" "worker" {
+  name = "evidence-only"
+  user = aws_iam_user.worker.name
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      { Effect = "Allow", Action = ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:ChangeMessageVisibility"], Resource = aws_sqs_queue.events.arn },
+      { Effect = "Allow", Action = ["s3:PutObject", "s3:GetObject"], Resource = "${aws_s3_bucket.evidence.arn}/evidence/v1/*" },
+      { Effect = "Allow", Action = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"], Resource = aws_dynamodb_table.index.arn }
+    ]
+  })
+}
+
+output "queue_url" {
+  value = aws_sqs_queue.events.url
+}

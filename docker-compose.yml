@@ -1,0 +1,67 @@
+name: sentinel-local
+services:
+  aws-emulator:
+    build: ./infra/emulator
+    networks: [isolated]
+    ports:
+      - "127.0.0.1:8080:8080"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 2g
+  ingestion-api:
+    build: ./services/ingestion-api
+    network_mode: service:aws-emulator
+    env_file: .local/api.env
+    environment:
+      AWS_CA_BUNDLE: /runtime/ca.pem
+      AWS_DISABLE_HOST_PREFIX_INJECTION: "true"
+      AWS_EC2_METADATA_DISABLED: "true"
+    volumes:
+      - ./.local/ca.pem:/runtime/ca.pem:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+  evidence-worker:
+    build: ./services/evidence-worker
+    network_mode: service:aws-emulator
+    env_file: .local/worker.env
+    environment:
+      AWS_CA_BUNDLE: /runtime/ca.pem
+      AWS_DISABLE_HOST_PREFIX_INJECTION: "true"
+      AWS_EC2_METADATA_DISABLED: "true"
+    volumes:
+      - ./.local/ca.pem:/runtime/ca.pem:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+  terraform:
+    profiles: [tools]
+    build: ./infra/terraform/environments/local
+    network_mode: service:aws-emulator
+    env_file: .local/provision.env
+    environment:
+      AWS_CA_BUNDLE: /runtime/ca.pem
+      AWS_EC2_METADATA_DISABLED: "true"
+      TF_IN_AUTOMATION: "true"
+    volumes:
+      - ./.local:/runtime
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+  integration:
+    profiles: [tools]
+    build:
+      context: .
+      dockerfile: tests/integration/Dockerfile
+    network_mode: service:aws-emulator
+    env_file: .local/provision.env
+    environment:
+      AWS_CA_BUNDLE: /runtime/ca.pem
+      AWS_DISABLE_HOST_PREFIX_INJECTION: "true"
+      AWS_EC2_METADATA_DISABLED: "true"
+    volumes:
+      - ./.local:/runtime:ro
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+networks:
+  isolated:
+    internal: true

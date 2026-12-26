@@ -1,0 +1,28 @@
+name: Step 3 verification
+on:
+  push:
+    branches: [dev]
+    paths:
+      - 'infra/**'
+      - 'scripts/**'
+      - 'tests/integration/**'
+      - 'docker-compose.yml'
+      - '.github/workflows/step3-verification.yml'
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build provision and start
+        run: sh scripts/local-up.sh
+      - name: E2E and isolation
+        run: docker compose run --rm integration python -m pytest -q /tests/test_local.py
+      - name: Cleanup
+        if: always()
+        run: sh scripts/local-down.sh

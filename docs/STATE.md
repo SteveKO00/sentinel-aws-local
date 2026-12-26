@@ -9,7 +9,7 @@ Repository: SteveKO00/sentinel-aws-local; branch dev; main chỉ merge PR sau MV
 - [x] Bước 1 — đã triển khai ingestion-api và hai event contract; unit/contract tests đạt.
 - [x] Bước 1 — DONE: toàn bộ 8 quality gates đạt trong Actions run 51888678227.
 - [x] Bước 2 — DONE: 8/8 quality gates passed, Actions run 51891354052.
-- [ ] Bước 3 — READY; chưa triển khai, chờ người dùng giao nhiệm vụ.
+- [ ] Bước 3 — candidate implementation; verification pending.
 - [ ] Bước 4 — chưa triển khai.
 
 GitHub API đã đọc bốn tài liệu từ dev; commit bootstrap/ref đã xác minh. Git CLI DNS lỗi ở lượt bootstrap; dùng GitHub API để đồng bộ tree/commit trên dev, không force push. Không sửa main.
@@ -59,7 +59,7 @@ Không đánh dấu Done khi chưa đạt lint/format và các kiểm tra còn l
 | R09 | Thiếu Ruff/Bandit/Docker/scan tools; transitive dependencies và image digest chưa khóa | Chạy lint/format, bandit, image build/scan trên máy có tool; fix và ghi kết quả trước Done/release |
 
 ## Next action
-Bước 1 và Bước 2 DONE. Bước 3 sẵn sàng nhưng chưa bắt đầu theo yêu cầu người dùng. Không merge main.
+Bước 1 và Bước 2 DONE. Bước 3 đang kiểm chứng; không bắt đầu Bước 4. Không merge main.
 
 ## Regression re-verification — 2026-12-26
 - Source/contract snapshot: 866b97f23e92d1829d6cd0c3291ff89be2566ef6; 11/11 local Git blob SHAs matched dev tree.
@@ -104,3 +104,8 @@ Bước 1 và Bước 2 DONE. Bước 3 sẵn sàng nhưng chưa bắt đầu th
 - Eight gates passed: install, Ruff lint, Ruff format (7 files), unit/contract tests (25 passed in 0.51s, 77% line coverage), Bandit (no issues), Docker build, non-root smoke test, Trivy (0 HIGH/CRITICAL in scanned image). No gate bypass.
 - Coverage is 77%, not 100%; mocks exercise duplicate/conflict/retry/ACK order, not actual emulator concurrency or service enforcement. Real conditional write semantics, DLQ, persistence, network isolation and E2E are Step 3; full CI, secret scanning and release dependency/base-image locking remain Step 4/release work. No claim of production readiness.
 - Step 3 not implemented. Main unchanged. Historical pending notes superseded by this acceptance.
+
+## Step 3 candidate implementation
+- Upstream README and AWS Docker/CLI/versioning docs checked: release v1.0.1400, HTTPS default, generated run credentials/CA, memory-only state, no prebuilt image. Pin signed RPM; retain auth, disable telemetry. No LocalStack.
+- Terraform local resources and least-privilege IAM policies; separate production placeholder. Compose internal bridge and shared network namespace to use certificate-compatible loopback endpoint; only API port published, no emulator port. This is not per-service network segmentation. Credentials/state generated under ignored .local. Isolated runtime, build downloads allowed.
+- Dedicated verification workflow added for Step 3 only. Actual package availability, Terraform compatibility, conditional writes, duplicate/DLQ, network isolation and E2E pending. Retry recovery and restart behavior require additional verification. No Done claim, no Step 4 implementation.
