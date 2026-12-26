@@ -1,0 +1,6 @@
+**
+!tests/
+!tests/integration/
+!tests/integration/**
+**/__pycache__/
+**/*.pyc

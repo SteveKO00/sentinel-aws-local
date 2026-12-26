@@ -75,3 +75,39 @@ def test_egress_denied():
     # Internal bridge must not have a default IPv4 route.
     routes = Path("/proc/net/route").read_text().splitlines()[1:]
     assert not any(line.split()[1] == "00000000" for line in routes)
+
+
+def test_pending_recovery():
+    runtime = json.loads((ROOT / "runtime.json").read_text())
+    event = {
+        "source": "bot-recovery",
+        "event_id": "recovery-1",
+        "event_type": "execution.report",
+        "trace_id": "trace-recovery",
+        "timestamp": "2026-01-01T00:00:00Z",
+        "schema_version": "1",
+        "payload": {"quantity": 5},
+    }
+    canonical = lambda value: json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("ascii")
+    body = canonical(event)
+    digest = hashlib.sha256(body).hexdigest()
+    identity = hashlib.sha256(canonical([event["source"], event["event_id"]])).hexdigest()
+    key = {"source": {"S": event["source"]}, "event_id": {"S": event["event_id"]}}
+    obj = f"evidence/v1/{identity}.json"
+    db, s3, sqs = client("dynamodb"), client("s3"), client("sqs")
+    # Simulate interrupted worker after archiving but before index completion.
+    db.put_item(TableName="sentinel-index", Item=key | {
+        "state": {"S": "PENDING"}, "sha256": {"S": digest}, "s3_key": {"S": obj},
+    }, ConditionExpression="attribute_not_exists(#s)", ExpressionAttributeNames={"#s": "source"})
+    s3.put_object(Bucket="sentinel-evidence", Key=obj, Body=body, IfNoneMatch="*",
+                  Metadata={"sha256": digest}, ContentType="application/json")
+    sqs.send_message(QueueUrl=runtime["queue"], MessageBody=body.decode("ascii"))
+    def completed():
+        item = db.get_item(TableName="sentinel-index", Key=key, ConsistentRead=True).get("Item", {})
+        return item if item.get("state") == {"S": "COMPLETED"} else None
+    assert wait_for(completed)["sha256"]["S"] == digest
+    assert s3.get_object(Bucket="sentinel-evidence", Key=obj)["Body"].read() == body
+    with pytest.raises(ClientError) as rejected:
+        s3.put_object(Bucket="sentinel-evidence", Key=obj, Body=b"overwrite", IfNoneMatch="*")
+    assert rejected.value.response["Error"]["Code"] in {"412", "PreconditionFailed"}
+    assert s3.get_object(Bucket="sentinel-evidence", Key=obj)["Body"].read() == body
