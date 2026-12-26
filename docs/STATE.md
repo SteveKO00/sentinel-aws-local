@@ -60,3 +60,10 @@ Không đánh dấu Done khi chưa đạt lint/format và các kiểm tra còn l
 
 ## Next action
 Chưa chuyển Bước 2. Checkout dev trên môi trường có Ruff, Bandit và Docker; làm theo services/ingestion-api/README.md, chạy lint/format/unit/scan và build image, sửa lỗi nếu có, cập nhật STATE.md bằng kết quả thực tế. Chỉ sau khi Bước 1 đạt Done và được người dùng duyệt mới bắt đầu worker. Không merge main.
+
+## Regression re-verification — 2026-12-26
+- Source/contract snapshot: 866b97f23e92d1829d6cd0c3291ff89be2566ef6; 11/11 local Git blob SHAs matched dev tree.
+- `python -m pytest -q --cov=ingestion_api`: 43 passed in 3.08s, 98% line coverage, exit 0.
+- `python -m compileall -q src tests` and `python -m pip wheel --no-deps --no-build-isolation .`: exit 0.
+- Ruff/Bandit unavailable; installation attempt failed at Ruff (no matching distribution). Docker/Trivy/Gitleaks executables absent. Git CLI DNS still fails. No new scan or image build result.
+- Step 1 remains pending verification; Step 2 explicitly paused at user's direction. No worker, infrastructure, CI or main changes. Next: run the outstanding checks on a network-enabled development host, remediate findings and record evidence; no gate waiver.
