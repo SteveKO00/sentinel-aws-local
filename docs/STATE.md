@@ -76,3 +76,7 @@ Chưa chuyển Bước 2. Checkout dev trên môi trường có Ruff, Bandit và
 - Run 1: install, Ruff lint/format, Bandit (0 findings), Docker build passed. Tests 42 passed / 1 failed (97% coverage); missing JSON Schema date-time format checker. Trivy failed: 53 Debian HIGH + 13 Python HIGH + 1 Python CRITICAL. No gate bypass.
 - Added jsonschema[format], patched dependency minimums based on scanner (PyJWT, Starlette, urllib3), upgraded build packaging tools, switched runtime candidate to Alpine to reduce Debian OS exposure, and added non-root/no-network container import smoke test. FastAPI resolver compatibility, Alpine wheels, remaining CVEs and test results must be verified in subsequent Actions run. msgpack finding may be tooling/vendor related; rescan before adding unused runtime dependency. No claim of patched image until evidence.
 - Step 1 remains pending; Step 2 paused. No change to main. Dependency ranges and mutable base tags require final locking before release.
+
+## Step 1 remediation — Actions run 51888361065
+- Run 2: seven of eight checks passed, including contract/unit tests, lint, Bandit, Docker build and non-root smoke test. Trivy: Alpine 0 HIGH/CRITICAL, Python 1 HIGH (setuptools 70.3.0, CVE-2025-47273), down from 67 findings. No waiver.
+- Runtime remediation: remove global pip/setuptools and bundled ensurepip wheels rather than retaining unused build tooling. Pin scanner to digest observed in run 2. Rebuild and rescan required; no Done claim. Worker remains paused.
