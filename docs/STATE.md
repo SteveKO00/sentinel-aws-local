@@ -125,3 +125,7 @@ Bước 1 và Bước 2 DONE. Bước 3 đang kiểm chứng; không bắt đầ
 
 ## Step 3 remediation — runs 51978059250 / 51978083981
 - Both built all five images; GPG and RPM digests/signatures OK; emulator startup and CA generation passed. Terraform fmt failed (exit 3). Latest run diff contains only worker IAM policy Version spacing. Applied exact formatter diff, no policy changes. Validate/apply and E2E not reached; Step 3 pending.
+
+## Step 3 remediation — run 51978757542
+- Five images built; GPG/RPM verification, emulator startup, CA generation, Terraform init/fmt/validate passed. Apply failed opening /runtime/terraform.tfstate (permission denied), before resource provisioning. E2E skipped; cleanup passed.
+- Run Terraform apply and integration bootstrap/tests with host UID/GID to match private bind mount ownership. Keep umask 077, state locking, TLS and internal network. Reject root bootstrap. Reverification pending; no Step 4.

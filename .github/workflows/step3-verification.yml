@@ -22,7 +22,7 @@ jobs:
       - name: Build provision and start
         run: sh scripts/local-up.sh
       - name: E2E and isolation
-        run: docker compose run --rm integration python -m pytest -q /tests/test_local.py
+        run: docker compose run --rm --user "$(id -u):$(id -g)" integration python -m pytest -q /tests/test_local.py
       - name: Runtime status on failure
         if: failure()
         run: docker compose --profile tools ps -a
