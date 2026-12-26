@@ -67,3 +67,7 @@ Chưa chuyển Bước 2. Checkout dev trên môi trường có Ruff, Bandit và
 - `python -m compileall -q src tests` and `python -m pip wheel --no-deps --no-build-isolation .`: exit 0.
 - Ruff/Bandit unavailable; installation attempt failed at Ruff (no matching distribution). Docker/Trivy/Gitleaks executables absent. Git CLI DNS still fails. No new scan or image build result.
 - Step 1 remains pending verification; Step 2 explicitly paused at user's direction. No worker, infrastructure, CI or main changes. Next: run the outstanding checks on a network-enabled development host, remediate findings and record evidence; no gate waiver.
+
+## Step 1 verification workflow
+- User approved early, isolated CI for Step 1 only. Workflow `.github/workflows/step1-verification.yml` on dev, read-only token, no AWS or deployment. Runs Ruff, pytest, Bandit, Docker build and Trivy image scan. Results pending; no Done claim. Full CI remains Step 4. Worker remains paused.
+- Scanner image tag (not digest) and dependency/image pinning remain supply-chain limitations to address before release.
