@@ -110,3 +110,7 @@ Bước 1 và Bước 2 DONE. Bước 3 đang kiểm chứng; không bắt đầ
 - Terraform local resources and least-privilege IAM policies; separate production placeholder. Compose internal bridge and shared network namespace to use certificate-compatible loopback endpoint; only API port published, no emulator port. This is not per-service network segmentation. Credentials/state generated under ignored .local. Isolated runtime, build downloads allowed.
 - Dedicated verification workflow added for Step 3 only. Actual package availability, Terraform compatibility, conditional writes, duplicate/DLQ, network isolation and E2E pending. Retry recovery and restart behavior require additional verification. No Done claim, no Step 4 implementation.
 - Follow-up: bootstrap gets explicit temporary writable runtime mount; integration tests retain read-only runtime mount. Root Docker context allowlist excludes generated credentials/state. Added PENDING recovery test and direct S3 conditional overwrite rejection. No CI results yet.
+
+## Step 3 remediation — 2026-12-26
+- Actions runs 51968353306 and 51968409712 both failed during emulator image build: Amazon Linux preinstalled gnupg2-minimal conflicts with gnupg2. Cleanup passed; E2E skipped. Terraform init appeared in build logs but runtime validation/apply not reached.
+- Permit DNF to replace conflicting minimal GnuPG package with full GnuPG; signature verification remains mandatory. New CI required. Step 3 not Done; no Step 4.
