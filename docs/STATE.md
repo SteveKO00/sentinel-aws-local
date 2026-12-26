@@ -7,8 +7,8 @@ Repository: SteveKO00/sentinel-aws-local; branch dev; main chỉ merge PR sau MV
 - [x] Chốt execution-flight-recorder, hai microservices.
 - [x] Agent memory bootstrap trên dev, commit f8b6ed813d0a4a46c9dff31845f19de7c9ff79ab.
 - [x] Bước 1 — đã triển khai ingestion-api và hai event contract; unit/contract tests đạt.
-- [ ] Bước 1 — Definition of Done chưa hoàn tất: CI run 1: Ruff/Bandit/Docker pass; contract test và Trivy fail; remediation đang kiểm chứng.
-- [ ] Bước 2 — chưa triển khai; không bắt đầu trước khi Bước 1 Done và người dùng duyệt.
+- [x] Bước 1 — DONE: toàn bộ 8 quality gates đạt trong Actions run 51888678227.
+- [ ] Bước 2 — READY, chưa triển khai; chờ người dùng giao nhiệm vụ.
 - [ ] Bước 3 — chưa triển khai.
 - [ ] Bước 4 — chưa triển khai.
 
@@ -59,7 +59,7 @@ Không đánh dấu Done khi chưa đạt lint/format và các kiểm tra còn l
 | R09 | Thiếu Ruff/Bandit/Docker/scan tools; transitive dependencies và image digest chưa khóa | Chạy lint/format, bandit, image build/scan trên máy có tool; fix và ghi kết quả trước Done/release |
 
 ## Next action
-Chưa chuyển Bước 2. Checkout dev trên môi trường có Ruff, Bandit và Docker; làm theo services/ingestion-api/README.md, chạy lint/format/unit/scan và build image, sửa lỗi nếu có, cập nhật STATE.md bằng kết quả thực tế. Chỉ sau khi Bước 1 đạt Done và được người dùng duyệt mới bắt đầu worker. Không merge main.
+Bước 1 DONE. Bước 2 Evidence Worker sẵn sàng, nhưng chưa bắt đầu theo yêu cầu người dùng. Không merge main.
 
 ## Regression re-verification — 2026-12-26
 - Source/contract snapshot: 866b97f23e92d1829d6cd0c3291ff89be2566ef6; 11/11 local Git blob SHAs matched dev tree.
@@ -80,3 +80,12 @@ Chưa chuyển Bước 2. Checkout dev trên môi trường có Ruff, Bandit và
 ## Step 1 remediation — Actions run 51888361065
 - Run 2: seven of eight checks passed, including contract/unit tests, lint, Bandit, Docker build and non-root smoke test. Trivy: Alpine 0 HIGH/CRITICAL, Python 1 HIGH (setuptools 70.3.0, CVE-2025-47273), down from 67 findings. No waiver.
 - Runtime remediation: remove global pip/setuptools and bundled ensurepip wheels rather than retaining unused build tooling. Pin scanner to digest observed in run 2. Rebuild and rescan required; no Done claim. Worker remains paused.
+
+
+## Final Step 1 acceptance — 2026-12-26
+- DONE on dev; verified source commit d337c59119b0ea2b0b4392d1ee43826ae97bfae0.
+- Evidence: https://github.com/SteveKO00/sentinel-aws-local/actions/runs/51888678227 (completed, success).
+- All eight checks passed: install, Ruff lint, Ruff format, unit/contract, Bandit, Docker build, container smoke test, Trivy. 43 tests passed, 98% line coverage, one warning; Bandit no issues; Trivy HIGH/CRITICAL gate passed with zero findings in scanned image.
+- Historical pending/failure notes above are retained as audit history; superseded by this acceptance. No security gate bypass.
+- Remaining release work: full dependency lock and base image digest, secret scanning and full repository CI (Step 4), actual emulator integration and network isolation (Step 3), production IAM verification. These are not claimed as passed by this run.
+- Step 2 not implemented; main unchanged.
