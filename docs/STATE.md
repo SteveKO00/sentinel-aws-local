@@ -114,3 +114,7 @@ Bước 1 và Bước 2 DONE. Bước 3 đang kiểm chứng; không bắt đầ
 ## Step 3 remediation — 2026-12-26
 - Actions runs 51968353306 and 51968409712 both failed during emulator image build: Amazon Linux preinstalled gnupg2-minimal conflicts with gnupg2. Cleanup passed; E2E skipped. Terraform init appeared in build logs but runtime validation/apply not reached.
 - Permit DNF to replace conflicting minimal GnuPG package with full GnuPG; signature verification remains mandatory. New CI required. Step 3 not Done; no Step 4.
+
+## Step 3 remediation — run 51977072203
+- DNF conflict resolved. Pinned RPM and detached signature downloaded; GPG reported Good signature with expected fingerprint. Build failed because the VALIDSIG grep had no input file after redirecting GPG status to /tmp/signature.status.
+- Corrected status validation to read the actual status file and match the exact signer fingerprint. GPG exit code still mandatory; no bypass. E2E and provisioning not reached. Step 3 remains pending; no Step 4.
