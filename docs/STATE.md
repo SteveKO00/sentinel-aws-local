@@ -129,3 +129,7 @@ Bước 1 và Bước 2 DONE. Bước 3 đang kiểm chứng; không bắt đầ
 ## Step 3 remediation — run 51978757542
 - Five images built; GPG/RPM verification, emulator startup, CA generation, Terraform init/fmt/validate passed. Apply failed opening /runtime/terraform.tfstate (permission denied), before resource provisioning. E2E skipped; cleanup passed.
 - Run Terraform apply and integration bootstrap/tests with host UID/GID to match private bind mount ownership. Keep umask 077, state locking, TLS and internal network. Reject root bootstrap. Reverification pending; no Step 4.
+
+## Step 3 remediation — run 51979209657
+- Apply reached S3 bucket tagging but failed DNS for account-prefixed S3 Control hostname; E2E skipped. AWS emulator docs explicitly state S3 Control endpoint rules cannot be disabled; upstream issue #56 reports AWS provider 6.22.0 works before 6.23.0 ABAC tagging change. Sources: https://docs.aws.amazon.com/emulator/latest/userguide/point-sdk-to-emulator.html and https://github.com/aws/aws-emulator/issues/56.
+- Pin local provider to 6.22.0 as a compatibility experiment; retain account guard, public access block, IAM, TLS, network isolation, state locking and E2E. No production provider change. Reverify all gates; assess older provider security/dependency risk before release. Step 3 remains pending.
