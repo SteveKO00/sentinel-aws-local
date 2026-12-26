@@ -5,36 +5,58 @@ Repository: SteveKO00/sentinel-aws-local; branch dev; main chỉ merge PR sau MV
 
 ## Trạng thái
 - [x] Chốt execution-flight-recorder, hai microservices.
-- [x] Soạn bốn file agent memory.
-- [x] Kiểm tra GitHub API: pull/push/admin được báo true; dev tồn tại; baseline chỉ README.md và .gitignore.
-- [ ] Bước 1 — chưa viết code/test.
-- [ ] Bước 2 — chưa triển khai.
+- [x] Agent memory bootstrap trên dev, commit f8b6ed813d0a4a46c9dff31845f19de7c9ff79ab.
+- [x] Bước 1 — đã triển khai ingestion-api và hai event contract; unit/contract tests đạt.
+- [ ] Bước 1 — Definition of Done chưa hoàn tất: Ruff lint/format chưa chạy; Docker build và security scan chưa kiểm chứng.
+- [ ] Bước 2 — chưa triển khai; không bắt đầu trước khi Bước 1 Done và người dùng duyệt.
 - [ ] Bước 3 — chưa triển khai.
 - [ ] Bước 4 — chưa triển khai.
 
-Git CLI trong môi trường agent không phân giải được github.com; dùng GitHub API đọc/ghi dev. Commit bootstrap chứa tài liệu này; xác minh SHA/ref sau khi push. Không sửa main.
+GitHub API đã đọc bốn tài liệu từ dev; commit bootstrap/ref đã xác minh. Git CLI DNS lỗi ở lượt bootstrap; dùng GitHub API để đồng bộ tree/commit trên dev, không force push. Không sửa main.
 
 ## Quyết định
 - Monorepo hai service độc lập: ingestion-api, evidence-worker.
 - HTTP JWT → SQS → worker → S3 + DynamoDB; DLQ; at-least-once, eventual consistency.
 - POST /v1/events, 202 sau SQS ACK, versioned schema; local 60 request/phút/client.
-- Idempotency source + event_id; SHA-256, deterministic key, PENDING/COMPLETED, conflict nếu ID trùng khác hash.
+- Idempotency source + event_id; SHA-256, deterministic key, PENDING/COMPLETED, conflict nếu ID trùng khác hash. Worker chưa triển khai.
 - SigV4, IAM least privilege, OPA, non-root; local-first không AWS thật.
 - aws/aws-emulator, Terraform, Docker Compose, GitHub Actions; production EKS/AWS managed.
+
+## Bước 1 — Phạm vi và lựa chọn triển khai
+- services/ingestion-api/: FastAPI, Pydantic, boto3, PyJWT, config fail-closed, unit tests, README, Dockerfile multi-stage non-root, .dockerignore. Không worker/infra/CI.
+- contracts/event-v1.schema.json (Draft 2020-12), contracts/openapi.yaml (OpenAPI 3.1, JSON syntax hợp lệ YAML 1.2), test đối chiếu runtime.
+- JWT HS256 local-only, secret tối thiểu 32 bytes, chỉ issuer/API biết secret; exp/iss/aud/sub bắt buộc, audience chính xác, sub = source. Production OIDC chưa triển khai.
+- Event IDs dạng chuỗi ASCII 1–128, schema_version chuỗi "1", timestamp có timezone; payload JSON object. Giới hạn body và SQS message 128 KiB; từ chối duplicate key/nonfinite. Canonical JSON compact ASCII sorted keys (không RFC 8785; số thập phân cần chính xác nên gửi dạng chuỗi).
+- Sliding window 60/phút/identity, bộ nhớ giới hạn 10.000 identities, 1 process; authenticated invalid events vẫn tính quota. Gateway/global/unauthenticated limits deferred.
+- APP_ENV local/ci; AWS_ENDPOINT_URL explicit http(s) với port, host allowlist loopback hoặc aws-emulator; SQS_QUEUE_URL cùng origin, standard queue path. Credential giả riêng EMULATOR_* được inject, không ambient credential chain; AWS-style AKIA/ASIA bị từ chối; proxy tắt; SigV4. Network isolation/DNS/TLS chưa kiểm chứng.
+- SQS SendMessage, connect/read timeout 2/5s, SDK total attempts 1; 202 chỉ khi HTTP 200 + MessageId. 503 nếu lỗi/ACK thiếu; caller retry cùng event ID, outcome có thể bất định. Dedupe thuộc worker.
+
+## Verification (thực tế, Python 3.13.5; Python 3.12 chưa kiểm chứng)
+| Kiểm tra | Kết quả |
+|---|---|
+| python -m pytest -q --cov=ingestion_api --cov-report=term-missing | 43 passed, 98% line coverage, exit 0; Mock, Botocore Stubber, wire interception, socket connect blocked; không gọi AWS thật |
+| Contract | JSON Schema check và đối chiếu YAML/JSON OpenAPI runtime nằm trong 43 tests |
+| python -m compileall -q src tests | exit 0 |
+| python -m pip wheel --no-deps --no-build-isolation . | exit 0; wheel build thành công |
+| Ruff lint/format | NOT RUN: module/binary không có, pip không tìm được bản cài |
+| Bandit | NOT RUN: module/binary không có, pip không tìm được bản cài |
+| Docker build, Trivy, Gitleaks | NOT RUN: công cụ không có |
+| Emulator integration/IAM | NOT RUN: deferred Bước 3/4 |
+
+Không đánh dấu Done khi chưa đạt lint/format và các kiểm tra còn lại. Không tuyên bố security gate đã pass.
 
 ## Risks / blockers
 | ID | Rủi ro | Hành động |
 |---|---|---|
-| R01 | Git CLI DNS lỗi; API quyền ghi cần xác minh bằng ref update | Dùng API; không force push |
+| R01 | Git CLI DNS lỗi ở bootstrap | Dùng API; xác minh SHA/ref dev; không force push |
 | R02 | Chưa pin/kiểm chứng emulator SQS/S3/DynamoDB/Terraform/DLQ/persistence | Bước 3 smoke test, ghi API thiếu |
 | R03 | Emulator không chứng minh IAM/Object Lock | OPA bước 4; AWS thật riêng khi duyệt |
-| R04 | Gọi nhầm AWS/ambient credentials | Endpoint fail closed, credential giả, egress isolation, negative test |
+| R04 | Gọi nhầm AWS/ambient credentials | Endpoint fail closed, credential giả, unit negative test đã có; egress isolation bước 3 |
 | R05 | S3/DynamoDB không atomic, duplicate/crash/race | Bước 2 recovery, conditional updates, conflict |
 | R06 | Hash không tamper-proof | Không tuyên bố bất biến; Object Lock production |
-| R07 | JWT issuer/key/source binding/schema limits/canonicalization chưa chốt chi tiết | Bước 1/2 ghi assumptions và test |
+| R07 | JWT local HS256/limits/canonicalization cần kiểm chứng production và đồng nhất worker | Giữ assumptions ở README; bước 2 review serialization; OIDC production sau |
 | R08 | In-memory limiter không đồng nhất replica | Local một instance, production gateway/WAF |
+| R09 | Thiếu Ruff/Bandit/Docker/scan tools; transitive dependencies và image digest chưa khóa | Chạy lint/format, bandit, image build/scan trên máy có tool; fix và ghi kết quả trước Done/release |
 
 ## Next action
-Bước 1 trong TASKS.md: chỉ ingestion-api, contracts và STATE.md. Không worker, infra, CI trước scope. Mỗi bước commit dev riêng; review trước bước tiếp.
-## Verification
-Chưa chạy lint/test/scan/compatibility; các lệnh AGENTS.md là mục tiêu, không phải kết quả.
+Chưa chuyển Bước 2. Checkout dev trên môi trường có Ruff, Bandit và Docker; làm theo services/ingestion-api/README.md, chạy lint/format/unit/scan và build image, sửa lỗi nếu có, cập nhật STATE.md bằng kết quả thực tế. Chỉ sau khi Bước 1 đạt Done và được người dùng duyệt mới bắt đầu worker. Không merge main.

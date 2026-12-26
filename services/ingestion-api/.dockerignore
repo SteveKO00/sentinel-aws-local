@@ -1,0 +1,9 @@
+*
+!pyproject.toml
+!Dockerfile
+!src/
+!src/**
+**/__pycache__/
+**/*.pyc
+**/.env*
+**/*.egg-info/
