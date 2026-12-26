@@ -111,3 +111,11 @@ def test_pending_recovery():
         s3.put_object(Bucket="sentinel-evidence", Key=obj, Body=b"overwrite", IfNoneMatch="*")
     assert rejected.value.response["Error"]["Code"] in {"412", "PreconditionFailed"}
     assert s3.get_object(Bucket="sentinel-evidence", Key=obj)["Body"].read() == body
+
+
+def test_runtime_mount_read_only():
+    # Assert the mount policy, not just the current UID permissions.
+    mounts = Path("/proc/self/mountinfo").read_text().splitlines()
+    runtime = [line.split() for line in mounts if line.split()[4] == "/runtime"]
+    assert len(runtime) == 1
+    assert "ro" in runtime[0][5].split(",")

@@ -133,3 +133,7 @@ Bước 1 và Bước 2 DONE. Bước 3 đang kiểm chứng; không bắt đầ
 ## Step 3 remediation — run 51979209657
 - Apply reached S3 bucket tagging but failed DNS for account-prefixed S3 Control hostname; E2E skipped. AWS emulator docs explicitly state S3 Control endpoint rules cannot be disabled; upstream issue #56 reports AWS provider 6.22.0 works before 6.23.0 ABAC tagging change. Sources: https://docs.aws.amazon.com/emulator/latest/userguide/point-sdk-to-emulator.html and https://github.com/aws/aws-emulator/issues/56.
 - Pin local provider to 6.22.0 as a compatibility experiment; retain account guard, public access block, IAM, TLS, network isolation, state locking and E2E. No production provider change. Reverify all gates; assess older provider security/dependency risk before release. Step 3 remains pending.
+
+## Step 3 remediation — run 51988384573
+- Provider 6.22.0: Terraform validate and apply succeeded (9 resources added). Bootstrap then failed with EROFS writing /runtime/api.env; E2E skipped. Prior CLI volume override did not produce an effective writable mount in this run.
+- Separate bootstrap service explicitly mounts /runtime read-write; integration service retains read-only mount. Both retain host UID/GID, internal namespace, TLS, capabilities restrictions and no-new-privileges. Add integration assertion of read-only mount via /proc/self/mountinfo. No secrets logged, no gate waiver. Reverification pending; Step 3 not Done.

@@ -21,5 +21,5 @@ python3 scripts/runtime-env.py
 docker compose run --rm terraform fmt -check -diff
 docker compose run --rm terraform validate
 docker compose run --rm --user "$runtime_user" terraform apply -input=false -auto-approve -state=/runtime/terraform.tfstate
-docker compose run --rm --user "$runtime_user" -v "$PWD/.local:/runtime:rw" integration python /tests/bootstrap.py
+docker compose run --rm --user "$runtime_user" bootstrap python /tests/bootstrap.py
 docker compose up -d ingestion-api evidence-worker

@@ -47,7 +47,7 @@ services:
       - ./.local:/runtime
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
-  integration:
+  integration: &integration
     profiles: [tools]
     build:
       context: .
@@ -62,6 +62,10 @@ services:
       - ./.local:/runtime:ro
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
+  bootstrap:
+    <<: *integration
+    volumes:
+      - ./.local:/runtime:rw
 networks:
   isolated:
     internal: true
