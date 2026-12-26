@@ -122,3 +122,6 @@ Bước 1 và Bước 2 DONE. Bước 3 đang kiểm chứng; không bắt đầ
 ## Step 3 remediation — run 51977475562
 - All five images built successfully; detached GPG signature and signer check passed; emulator container started and generated CA/credentials. Terraform fmt -check returned exit 3 on main.tf; validate/apply and E2E not reached. Cleanup passed.
 - Corrected HCL alignment; enabled fmt diff for actionable diagnostics. Added RPM key import and package signature check in addition to verified detached signature (previous RPM emitted NOKEY warning). Rebuild and full verification pending; no Step 4.
+
+## Step 3 remediation — runs 51978059250 / 51978083981
+- Both built all five images; GPG and RPM digests/signatures OK; emulator startup and CA generation passed. Terraform fmt failed (exit 3). Latest run diff contains only worker IAM policy Version spacing. Applied exact formatter diff, no policy changes. Validate/apply and E2E not reached; Step 3 pending.
