@@ -8,7 +8,7 @@ Repository: SteveKO00/sentinel-aws-local; branch dev; main chỉ merge PR sau MV
 - [x] Agent memory bootstrap trên dev, commit f8b6ed813d0a4a46c9dff31845f19de7c9ff79ab.
 - [x] Bước 1 — đã triển khai ingestion-api và hai event contract; unit/contract tests đạt.
 - [x] Bước 1 — DONE: toàn bộ 8 quality gates đạt trong Actions run 51888678227.
-- [ ] Bước 2 — READY, chưa triển khai; chờ người dùng giao nhiệm vụ.
+- [ ] Bước 2 — implementation committed; CI verification pending.
 - [ ] Bước 3 — chưa triển khai.
 - [ ] Bước 4 — chưa triển khai.
 
@@ -59,7 +59,7 @@ Không đánh dấu Done khi chưa đạt lint/format và các kiểm tra còn l
 | R09 | Thiếu Ruff/Bandit/Docker/scan tools; transitive dependencies và image digest chưa khóa | Chạy lint/format, bandit, image build/scan trên máy có tool; fix và ghi kết quả trước Done/release |
 
 ## Next action
-Bước 1 DONE. Bước 2 Evidence Worker sẵn sàng, nhưng chưa bắt đầu theo yêu cầu người dùng. Không merge main.
+Bước 1 DONE. Bước 2 đang kiểm chứng; không bắt đầu Bước 3. Không merge main.
 
 ## Regression re-verification — 2026-12-26
 - Source/contract snapshot: 866b97f23e92d1829d6cd0c3291ff89be2566ef6; 11/11 local Git blob SHAs matched dev tree.
@@ -89,3 +89,8 @@ Bước 1 DONE. Bước 2 Evidence Worker sẵn sàng, nhưng chưa bắt đầu
 - Historical pending/failure notes above are retained as audit history; superseded by this acceptance. No security gate bypass.
 - Remaining release work: full dependency lock and base image digest, secret scanning and full repository CI (Step 4), actual emulator integration and network isolation (Step 3), production IAM verification. These are not claimed as passed by this run.
 - Step 2 not implemented; main unchanged.
+
+## Step 2 implementation
+- Worker independent; conditional DynamoDB reservation and completion, conditional S3 create and byte/hash verification, delete SQS only after persistence; retry visibility and bounded poll backoff. Same source/event_id different hash rejected. No infrastructure provisioned.
+- Design choices: composite DynamoDB key source/event_id, hashed identity S3 key, one-message polling, 120s initial visibility, 5–900s retry visibility, packaged schema snapshot checked against contract. Local endpoint allowlist, explicit credentials, non-root image. Actual emulator conditional semantics and DLQ remain Step 3.
+- Isolated Step 2 verification workflow added for requested unit/security verification, not full Step 4. CI results pending; no Done claim.
