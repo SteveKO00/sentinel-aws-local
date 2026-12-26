@@ -9,11 +9,11 @@ terraform {
 }
 
 provider "aws" {
-  region                 = "us-east-1"
-  allowed_account_ids    = ["000000000000"]
-  skip_metadata_api_check= true
-  skip_region_validation = true
-  s3_use_path_style      = true
+  region                  = "us-east-1"
+  allowed_account_ids     = ["000000000000"]
+  skip_metadata_api_check = true
+  skip_region_validation  = true
+  s3_use_path_style       = true
   endpoints {
     sts      = "https://127.0.0.1:9297"
     iam      = "https://127.0.0.1:9297"
