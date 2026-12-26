@@ -42,7 +42,10 @@ jobs:
       - name: Docker build
         id: image
         if: always() && steps.install.outcome == 'success'
-        run: docker build -t sentinel-ingestion-api:verification .
+        run: docker build --pull -t sentinel-ingestion-api:verification .
+      - name: Container smoke test
+        if: always() && steps.image.outcome == 'success'
+        run: docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint python sentinel-ingestion-api:verification -c 'import os; from ingestion_api.main import create_app; assert os.getuid() == 10001; assert create_app().openapi()["paths"]["/v1/events"]'
       - name: Trivy image scan
         if: always() && steps.image.outcome == 'success'
         run: |

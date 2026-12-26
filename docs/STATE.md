@@ -7,7 +7,7 @@ Repository: SteveKO00/sentinel-aws-local; branch dev; main chỉ merge PR sau MV
 - [x] Chốt execution-flight-recorder, hai microservices.
 - [x] Agent memory bootstrap trên dev, commit f8b6ed813d0a4a46c9dff31845f19de7c9ff79ab.
 - [x] Bước 1 — đã triển khai ingestion-api và hai event contract; unit/contract tests đạt.
-- [ ] Bước 1 — Definition of Done chưa hoàn tất: Ruff lint/format chưa chạy; Docker build và security scan chưa kiểm chứng.
+- [ ] Bước 1 — Definition of Done chưa hoàn tất: CI run 1: Ruff/Bandit/Docker pass; contract test và Trivy fail; remediation đang kiểm chứng.
 - [ ] Bước 2 — chưa triển khai; không bắt đầu trước khi Bước 1 Done và người dùng duyệt.
 - [ ] Bước 3 — chưa triển khai.
 - [ ] Bước 4 — chưa triển khai.
@@ -71,3 +71,8 @@ Chưa chuyển Bước 2. Checkout dev trên môi trường có Ruff, Bandit và
 ## Step 1 verification workflow
 - User approved early, isolated CI for Step 1 only. Workflow `.github/workflows/step1-verification.yml` on dev, read-only token, no AWS or deployment. Runs Ruff, pytest, Bandit, Docker build and Trivy image scan. Results pending; no Done claim. Full CI remains Step 4. Worker remains paused.
 - Scanner image tag (not digest) and dependency/image pinning remain supply-chain limitations to address before release.
+
+## Step 1 remediation — Actions run 51887008612
+- Run 1: install, Ruff lint/format, Bandit (0 findings), Docker build passed. Tests 42 passed / 1 failed (97% coverage); missing JSON Schema date-time format checker. Trivy failed: 53 Debian HIGH + 13 Python HIGH + 1 Python CRITICAL. No gate bypass.
+- Added jsonschema[format], patched dependency minimums based on scanner (PyJWT, Starlette, urllib3), upgraded build packaging tools, switched runtime candidate to Alpine to reduce Debian OS exposure, and added non-root/no-network container import smoke test. FastAPI resolver compatibility, Alpine wheels, remaining CVEs and test results must be verified in subsequent Actions run. msgpack finding may be tooling/vendor related; rescan before adding unused runtime dependency. No claim of patched image until evidence.
+- Step 1 remains pending; Step 2 paused. No change to main. Dependency ranges and mutable base tags require final locking before release.
