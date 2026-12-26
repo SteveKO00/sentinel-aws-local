@@ -11,15 +11,17 @@ Scope: services/ingestion-api/, contracts/, docs/STATE.md.
 
 **Acceptance evidence:** [Actions run 51888678227](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/51888678227), 8/8 gates passed, 43 tests, 98% coverage, 0 HIGH/CRITICAL in scanned image. Verified commit `d337c59119b0ea2b0b4392d1ee43826ae97bfae0`.
 
-## Bước 2 — Evidence Worker (READY — chờ giao nhiệm vụ)
+## Bước 2 — Evidence Worker (DONE)
 Scope: services/evidence-worker/, STATE.md.
-- [ ] SQS polling, retry/backoff, visibility timeout, delete chỉ sau thành công; DLQ infra bước 3.
-- [ ] DynamoDB conditional write source + event_id; PENDING → COMPLETED, recovery và race.
-- [ ] SHA-256 canonical event, deterministic S3 key, conflict cùng ID khác hash, không overwrite evidence khác nội dung.
-- [ ] Dockerfile non-root; unit test mock SQS/S3/DynamoDB.
+- [x] SQS polling, retry/backoff, visibility timeout, delete chỉ sau thành công; DLQ infra bước 3.
+- [x] DynamoDB conditional write source + event_id; PENDING → COMPLETED, recovery và race.
+- [x] SHA-256 canonical event, deterministic S3 key, conflict cùng ID khác hash, không overwrite evidence khác nội dung.
+- [x] Dockerfile non-root; unit test mock SQS/S3/DynamoDB.
 **Done:** duplicate không tạo logical evidence mới; conflict không overwrite; retry partial failure an toàn; ACK sau archive/index; lint/unit pass; DLQ thật deferred bước 3.
 
-## Bước 3 — Infrastructure & Local Runtime (BLOCKED BY 2)
+**Acceptance evidence:** [Actions run 51891354052](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/51891354052), 8/8 gates passed, 25 tests, 77% coverage, 0 HIGH/CRITICAL in scanned image. Verified commit `180242d723ceae4a0a5812b55c026491c0ca9828`. Real emulator integration deferred to Step 3.
+
+## Bước 3 — Infrastructure & Local Runtime (READY — chờ giao nhiệm vụ)
 Scope: infra/terraform/, scripts/, docker-compose.yml, tests/integration/, hướng dẫn local và STATE.
 - [ ] Pin aws-emulator; kiểm tra API, Terraform provider, persistence, DLQ; ghi giới hạn.
 - [ ] Provision SQS/DLQ, S3, DynamoDB; IAM least privilege runtime/provisioner; state local/production tách.
@@ -35,4 +37,4 @@ Scope: .github/workflows/, policies/opa/, tests/security/, tests/e2e/, docs/thre
 **Done:** pipeline xanh baseline; policy violation bị chặn trong test; E2E pass; SBOM/report truy xuất được; required checks/branch protection nếu có quyền, nếu không ghi blocker. PR dev → main chỉ sau review và người dùng duyệt.
 
 ## Handoff
-> Đọc AGENTS.md, docs/ARCHITECTURE.md, docs/STATE.md và docs/TASKS.md. Bắt đầu triển khai Bước 2 trong docs/TASKS.md khi được người dùng giao, xong thì cập nhật lại docs/STATE.md.
+> Đọc AGENTS.md, docs/ARCHITECTURE.md, docs/STATE.md và docs/TASKS.md. Bắt đầu triển khai Bước 3 trong docs/TASKS.md khi được người dùng giao, xong thì cập nhật lại docs/STATE.md.

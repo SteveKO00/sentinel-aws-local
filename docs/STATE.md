@@ -8,8 +8,8 @@ Repository: SteveKO00/sentinel-aws-local; branch dev; main chỉ merge PR sau MV
 - [x] Agent memory bootstrap trên dev, commit f8b6ed813d0a4a46c9dff31845f19de7c9ff79ab.
 - [x] Bước 1 — đã triển khai ingestion-api và hai event contract; unit/contract tests đạt.
 - [x] Bước 1 — DONE: toàn bộ 8 quality gates đạt trong Actions run 51888678227.
-- [ ] Bước 2 — implementation committed; CI verification pending.
-- [ ] Bước 3 — chưa triển khai.
+- [x] Bước 2 — DONE: 8/8 quality gates passed, Actions run 51891354052.
+- [ ] Bước 3 — READY; chưa triển khai, chờ người dùng giao nhiệm vụ.
 - [ ] Bước 4 — chưa triển khai.
 
 GitHub API đã đọc bốn tài liệu từ dev; commit bootstrap/ref đã xác minh. Git CLI DNS lỗi ở lượt bootstrap; dùng GitHub API để đồng bộ tree/commit trên dev, không force push. Không sửa main.
@@ -18,7 +18,7 @@ GitHub API đã đọc bốn tài liệu từ dev; commit bootstrap/ref đã xá
 - Monorepo hai service độc lập: ingestion-api, evidence-worker.
 - HTTP JWT → SQS → worker → S3 + DynamoDB; DLQ; at-least-once, eventual consistency.
 - POST /v1/events, 202 sau SQS ACK, versioned schema; local 60 request/phút/client.
-- Idempotency source + event_id; SHA-256, deterministic key, PENDING/COMPLETED, conflict nếu ID trùng khác hash. Worker chưa triển khai.
+- Idempotency source + event_id; SHA-256, deterministic key, PENDING/COMPLETED, conflict nếu ID trùng khác hash. Worker đã triển khai và được kiểm chứng ở Bước 2.
 - SigV4, IAM least privilege, OPA, non-root; local-first không AWS thật.
 - aws/aws-emulator, Terraform, Docker Compose, GitHub Actions; production EKS/AWS managed.
 
@@ -59,7 +59,7 @@ Không đánh dấu Done khi chưa đạt lint/format và các kiểm tra còn l
 | R09 | Thiếu Ruff/Bandit/Docker/scan tools; transitive dependencies và image digest chưa khóa | Chạy lint/format, bandit, image build/scan trên máy có tool; fix và ghi kết quả trước Done/release |
 
 ## Next action
-Bước 1 DONE. Bước 2 đang kiểm chứng; không bắt đầu Bước 3. Không merge main.
+Bước 1 và Bước 2 DONE. Bước 3 sẵn sàng nhưng chưa bắt đầu theo yêu cầu người dùng. Không merge main.
 
 ## Regression re-verification — 2026-12-26
 - Source/contract snapshot: 866b97f23e92d1829d6cd0c3291ff89be2566ef6; 11/11 local Git blob SHAs matched dev tree.
@@ -97,3 +97,10 @@ Bước 1 DONE. Bước 2 đang kiểm chứng; không bắt đầu Bước 3. K
 
 ## Step 2 remediation — Actions run 51890554039
 - 25 tests passed, 78% coverage; Bandit no issues; Docker, non-root smoke and Trivy gate passed. Ruff lint failed unused import; Ruff format reported three files. Applied exact formatter diff from CI and removed unused import. Re-run all gates required; Step 2 not Done yet.
+
+## Final Step 2 acceptance — 2026-12-26
+- DONE on dev; verified source commit 180242d723ceae4a0a5812b55c026491c0ca9828.
+- Evidence: https://github.com/SteveKO00/sentinel-aws-local/actions/runs/51891354052 (completed, success).
+- Eight gates passed: install, Ruff lint, Ruff format (7 files), unit/contract tests (25 passed in 0.51s, 77% line coverage), Bandit (no issues), Docker build, non-root smoke test, Trivy (0 HIGH/CRITICAL in scanned image). No gate bypass.
+- Coverage is 77%, not 100%; mocks exercise duplicate/conflict/retry/ACK order, not actual emulator concurrency or service enforcement. Real conditional write semantics, DLQ, persistence, network isolation and E2E are Step 3; full CI, secret scanning and release dependency/base-image locking remain Step 4/release work. No claim of production readiness.
+- Step 3 not implemented. Main unchanged. Historical pending notes superseded by this acceptance.
