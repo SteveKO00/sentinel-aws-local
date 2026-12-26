@@ -30,8 +30,14 @@ def no_network(monkeypatch):
 
 @pytest.fixture
 def settings():
-    return Settings("http://aws-emulator:4566", "http://aws-emulator:4566/000/events",
-                    "evidence-test", "event-index", "test", "test")
+    return Settings(
+        "http://aws-emulator:4566",
+        "http://aws-emulator:4566/000/events",
+        "evidence-test",
+        "event-index",
+        "test",
+        "test",
+    )
 
 
 @pytest.fixture
@@ -48,8 +54,11 @@ def event():
 
 
 def message(event):
-    return {"Body": json.dumps(event), "ReceiptHandle": "receipt",
-            "Attributes": {"ApproximateReceiveCount": "2"}}
+    return {
+        "Body": json.dumps(event),
+        "ReceiptHandle": "receipt",
+        "Attributes": {"ApproximateReceiveCount": "2"},
+    }
 
 
 @pytest.fixture
@@ -66,10 +75,13 @@ def worker(settings):
 def archived(worker, event, state="PENDING"):
     evidence = decode(json.dumps(event))
     worker.db.put_item.side_effect = error("ConditionalCheckFailedException")
-    worker.db.get_item.return_value = ACK | {"Item": {
-        "sha256": {"S": evidence.digest}, "s3_key": {"S": evidence.key},
-        "state": {"S": state},
-    }}
+    worker.db.get_item.return_value = ACK | {
+        "Item": {
+            "sha256": {"S": evidence.digest},
+            "s3_key": {"S": evidence.key},
+            "state": {"S": state},
+        }
+    }
     worker.s3.put_object.side_effect = error("PreconditionFailed")
     worker.s3.get_object.return_value = ACK | {"Body": io.BytesIO(evidence.body)}
     return evidence
@@ -84,7 +96,11 @@ def test_success_order(worker, event):
     calls.attach_mock(worker.sqs, "sqs")
     assert worker.handle(message(event))
     assert [c[0] for c in calls.mock_calls] == [
-        "db.put_item", "s3.put_object", "s3.get_object", "db.update_item", "sqs.delete_message"
+        "db.put_item",
+        "s3.put_object",
+        "s3.get_object",
+        "db.update_item",
+        "sqs.delete_message",
     ]
     assert worker.s3.put_object.call_args.kwargs["IfNoneMatch"] == "*"
     assert worker.db.put_item.call_args.kwargs["Item"]["state"] == {"S": "PENDING"}
@@ -119,9 +135,10 @@ def test_archive_conflict(worker, event):
     worker.sqs.delete_message.assert_not_called()
 
 
-@pytest.mark.parametrize("service,method", [
-    ("db", "put_item"), ("s3", "put_object"), ("s3", "get_object"), ("db", "update_item")
-])
+@pytest.mark.parametrize(
+    "service,method",
+    [("db", "put_item"), ("s3", "put_object"), ("s3", "get_object"), ("db", "update_item")],
+)
 def test_partial_failure(worker, event, service, method):
     evidence = decode(json.dumps(event))
     worker.s3.get_object.return_value = ACK | {"Body": io.BytesIO(evidence.body)}
@@ -190,8 +207,15 @@ def test_bad_body(body):
         decode(body)
 
 
-@pytest.mark.parametrize("endpoint", ["", "https://sqs.us-east-1.amazonaws.com:443",
-                                      "http://evil.test:4566", "http://aws-emulator:4566?x=1"])
+@pytest.mark.parametrize(
+    "endpoint",
+    [
+        "",
+        "https://sqs.us-east-1.amazonaws.com:443",
+        "http://evil.test:4566",
+        "http://aws-emulator:4566?x=1",
+    ],
+)
 def test_endpoint(settings, endpoint):
     with pytest.raises(ValueError):
         replace(settings, endpoint=endpoint)

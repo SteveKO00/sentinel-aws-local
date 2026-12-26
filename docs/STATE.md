@@ -94,3 +94,6 @@ Bước 1 DONE. Bước 2 đang kiểm chứng; không bắt đầu Bước 3. K
 - Worker independent; conditional DynamoDB reservation and completion, conditional S3 create and byte/hash verification, delete SQS only after persistence; retry visibility and bounded poll backoff. Same source/event_id different hash rejected. No infrastructure provisioned.
 - Design choices: composite DynamoDB key source/event_id, hashed identity S3 key, one-message polling, 120s initial visibility, 5–900s retry visibility, packaged schema snapshot checked against contract. Local endpoint allowlist, explicit credentials, non-root image. Actual emulator conditional semantics and DLQ remain Step 3.
 - Isolated Step 2 verification workflow added for requested unit/security verification, not full Step 4. CI results pending; no Done claim.
+
+## Step 2 remediation — Actions run 51890554039
+- 25 tests passed, 78% coverage; Bandit no issues; Docker, non-root smoke and Trivy gate passed. Ruff lint failed unused import; Ruff format reported three files. Applied exact formatter diff from CI and removed unused import. Re-run all gates required; Step 2 not Done yet.

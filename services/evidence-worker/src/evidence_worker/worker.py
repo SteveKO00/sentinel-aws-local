@@ -1,6 +1,5 @@
 import hashlib
 import logging
-import time
 
 from botocore.exceptions import BotoCoreError, ClientError
 
@@ -47,19 +46,21 @@ class Worker:
             "state": {"S": "PENDING"},
         }
         try:
-            checked(self.db.put_item(
-                TableName=self.settings.table,
-                Item=item,
-                ConditionExpression="attribute_not_exists(#s) AND attribute_not_exists(event_id)",
-                ExpressionAttributeNames={"#s": "source"},
-            ))
+            checked(
+                self.db.put_item(
+                    TableName=self.settings.table,
+                    Item=item,
+                    ConditionExpression="attribute_not_exists(#s) AND attribute_not_exists(event_id)",
+                    ExpressionAttributeNames={"#s": "source"},
+                )
+            )
             return "PENDING"
         except ClientError as error:
             if code(error) != "ConditionalCheckFailedException":
                 raise
-        existing = checked(self.db.get_item(
-            TableName=self.settings.table, Key=key, ConsistentRead=True
-        )).get("Item", {})
+        existing = checked(
+            self.db.get_item(TableName=self.settings.table, Key=key, ConsistentRead=True)
+        ).get("Item", {})
         if not existing:
             raise RuntimeError("Reservation not visible")
         if existing.get("sha256") != item["sha256"] or existing.get("s3_key") != item["s3_key"]:
@@ -81,35 +82,39 @@ class Worker:
 
     def archive(self, event: Evidence):
         try:
-            checked(self.s3.put_object(
-                Bucket=self.settings.bucket,
-                Key=event.key,
-                Body=event.body,
-                ContentType="application/json",
-                IfNoneMatch="*",
-                Metadata={"sha256": event.digest},
-            ))
+            checked(
+                self.s3.put_object(
+                    Bucket=self.settings.bucket,
+                    Key=event.key,
+                    Body=event.body,
+                    ContentType="application/json",
+                    IfNoneMatch="*",
+                    Metadata={"sha256": event.digest},
+                )
+            )
         except ClientError as error:
             if code(error) not in {"PreconditionFailed", "412"}:
                 raise
         self.verify_archive(event)
 
     def complete(self, event: Evidence):
-        checked(self.db.update_item(
-            TableName=self.settings.table,
-            Key=self.index_key(event),
-            UpdateExpression="SET #st = :completed",
-            ConditionExpression=(
-                "sha256 = :digest AND s3_key = :key AND (#st = :pending OR #st = :completed)"
-            ),
-            ExpressionAttributeNames={"#st": "state"},
-            ExpressionAttributeValues={
-                ":digest": {"S": event.digest},
-                ":key": {"S": event.key},
-                ":pending": {"S": "PENDING"},
-                ":completed": {"S": "COMPLETED"},
-            },
-        ))
+        checked(
+            self.db.update_item(
+                TableName=self.settings.table,
+                Key=self.index_key(event),
+                UpdateExpression="SET #st = :completed",
+                ConditionExpression=(
+                    "sha256 = :digest AND s3_key = :key AND (#st = :pending OR #st = :completed)"
+                ),
+                ExpressionAttributeNames={"#st": "state"},
+                ExpressionAttributeValues={
+                    ":digest": {"S": event.digest},
+                    ":key": {"S": event.key},
+                    ":pending": {"S": "PENDING"},
+                    ":completed": {"S": "COMPLETED"},
+                },
+            )
+        )
 
     def persist(self, event: Evidence):
         state = self.reserve(event)
@@ -124,32 +129,36 @@ class Worker:
         try:
             event = decode(message["Body"])
             self.persist(event)
-            checked(self.sqs.delete_message(
-                QueueUrl=self.settings.queue_url, ReceiptHandle=receipt
-            ))
+            checked(
+                self.sqs.delete_message(QueueUrl=self.settings.queue_url, ReceiptHandle=receipt)
+            )
             return True
         except (InvalidEvent, Conflict, ClientError, BotoCoreError, RuntimeError, OSError):
             # Never log payloads, receipt handles, exception strings or credentials.
             LOG.warning("Message not acknowledged; retry/redrive")
             try:
                 attempt = int(message.get("Attributes", {}).get("ApproximateReceiveCount", "1"))
-                checked(self.sqs.change_message_visibility(
-                    QueueUrl=self.settings.queue_url,
-                    ReceiptHandle=receipt,
-                    VisibilityTimeout=retry_delay(attempt),
-                ))
+                checked(
+                    self.sqs.change_message_visibility(
+                        QueueUrl=self.settings.queue_url,
+                        ReceiptHandle=receipt,
+                        VisibilityTimeout=retry_delay(attempt),
+                    )
+                )
             except (ClientError, BotoCoreError, RuntimeError, ValueError):
                 LOG.warning("Visibility update failed; original timeout remains")
             return False
 
     def poll_once(self):
-        response = checked(self.sqs.receive_message(
-            QueueUrl=self.settings.queue_url,
-            MaxNumberOfMessages=1,
-            WaitTimeSeconds=20,
-            VisibilityTimeout=VISIBILITY,
-            MessageSystemAttributeNames=["ApproximateReceiveCount"],
-        ))
+        response = checked(
+            self.sqs.receive_message(
+                QueueUrl=self.settings.queue_url,
+                MaxNumberOfMessages=1,
+                WaitTimeSeconds=20,
+                VisibilityTimeout=VISIBILITY,
+                MessageSystemAttributeNames=["ApproximateReceiveCount"],
+            )
+        )
         for message in response.get("Messages", []):
             self.handle(message)
 

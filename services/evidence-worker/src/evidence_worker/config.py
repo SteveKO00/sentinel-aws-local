@@ -41,8 +41,9 @@ class Settings:
         if (
             origin(self.endpoint) != origin(self.queue_url)
             or urlsplit(self.endpoint).path not in {"", "/"}
-            or not re.fullmatch(r"/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+",
-                                urlsplit(self.queue_url).path)
+            or not re.fullmatch(
+                r"/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+", urlsplit(self.queue_url).path
+            )
         ):
             raise ValueError("Invalid emulator queue URL")
         if not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,61}[a-z0-9]", self.bucket):
