@@ -10,3 +10,12 @@
 - Lessons: validate is not apply; version compatibility must be tested. Question: why not simply set AWS_DISABLE_HOST_PREFIX_INJECTION? S3 Control account prefix is endpoint-rule behavior, not generic host-prefix injection.
 
 Sources: https://github.com/SteveKO00/sentinel-aws-local/actions/runs/51979209657 ; https://github.com/aws/aws-emulator/issues/56 ; https://docs.aws.amazon.com/emulator/latest/userguide/point-sdk-to-emulator.html
+
+## 2026-12-27 — Baseline xanh, nhưng còn TLS ingress (candidate)
+
+- **Objective — Mục tiêu:** hoàn thành yêu cầu HTTPS + JWT của ADR-001, không đánh dấu DONE chỉ vì baseline E2E xanh.
+- **Fundamentals — Cơ bản:** TLS mã hóa kết nối và xác minh máy chủ qua chứng chỉ; JWT xác thực người gửi. Hai cơ chế bổ sung nhau. SAN (Subject Alternative Name) chứa định danh DNS/IP mà client xác minh. Self-signed certificate chỉ là trust anchor tạm thời cho local, không phải PKI production.
+- **Implementation:** local-up tạo certificate và private key tạm, key 0600 trong .local-tls (không commit, không chia sẻ worker/terraform/test), API chạy host UID/GID khác root, mount read-only; E2E HTTPS với CA/leaf được tin cậy rõ ràng. Host test kiểm tra listener thực, chứng chỉ không tin cậy và plaintext HTTP bị từ chối; internal test xác minh cả API và emulator.
+- **Debugging:** CI 51989380839 xanh nhưng test POST dùng URL HTTP; đây là thiếu coverage security, không phải bằng chứng TLS. Không sửa bằng cách bỏ certificate verification, mở port emulator hay thay ADR.
+- **Verification:** baseline 9 resources, 4 tests passed, source 4f9bc78e0129676d8101fb8519015244d755cc8f, [run 51989380839](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/51989380839). TLS candidate và test restart persistence (dừng service, restart emulator, xác minh S3/DynamoDB/SQS mất tài nguyên, cleanup) chưa có kết quả CI. Emulator không chứng minh IAM enforcement.
+- **Lessons learned:** Green CI chỉ chứng minh các assertion hiện có. Câu hỏi: JWT có bảo mật nội dung khi dùng HTTP không? Không; token có thể bị đọc và phát lại. Phải dùng TLS với hostname/certificate verification.

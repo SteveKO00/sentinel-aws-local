@@ -1,6 +1,7 @@
 import hashlib
 import json
 import socket
+import ssl
 import time
 import urllib.request
 from pathlib import Path
@@ -35,11 +36,12 @@ def test_e2e():
     event = {"source": "bot-local", "event_id": "integration-1", "event_type": "execution.report",
              "trace_id": "trace-local", "timestamp": "2026-01-01T00:00:00Z",
              "schema_version": "1", "payload": {"quantity": 1}}
+    tls = ssl.create_default_context(cafile=str(ROOT / "api.crt"))
     def submit(value):
-        req = urllib.request.Request("http://127.0.0.1:8080/v1/events",
+        req = urllib.request.Request("https://127.0.0.1:8080/v1/events",
             data=json.dumps(value).encode(), headers={"Authorization": f"Bearer {token}",
             "Content-Type": "application/json"}, method="POST")
-        with urllib.request.urlopen(req, timeout=5) as response:
+        with urllib.request.urlopen(req, timeout=5, context=tls) as response:
             return response.status == 202
     assert wait_for(lambda: submit(event))
     db = client("dynamodb")
@@ -119,3 +121,17 @@ def test_runtime_mount_read_only():
     runtime = [line.split() for line in mounts if line.split()[4] == "/runtime"]
     assert len(runtime) == 1
     assert "ro" in runtime[0][5].split(",")
+
+@pytest.mark.parametrize(("port", "certificate"), [(8080, "api.crt"), (9297, "ca.pem")])
+def test_tls_trust_required(port, certificate):
+    trusted = ssl.create_default_context(cafile=str(ROOT / certificate))
+    with socket.create_connection(("127.0.0.1", port), timeout=5) as raw:
+        with trusted.wrap_socket(raw, server_hostname="127.0.0.1") as conn:
+            assert conn.version() in {"TLSv1.2", "TLSv1.3"}
+    with socket.create_connection(("127.0.0.1", port), timeout=5) as raw:
+        with pytest.raises(ssl.SSLCertVerificationError):
+            ssl.create_default_context().wrap_socket(raw, server_hostname="127.0.0.1")
+
+
+def test_ingress_private_key_not_shared():
+    assert not (ROOT / "api.key").exists()

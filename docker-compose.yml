@@ -11,6 +11,9 @@ services:
   ingestion-api:
     build: ./services/ingestion-api
     network_mode: service:aws-emulator
+    # Match the owner of the generated, private TLS key; local-up exports this UID/GID.
+    user: "${SENTINEL_RUNTIME_USER:-10001:10001}"
+    command: ["uvicorn", "ingestion_api.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8080", "--no-access-log", "--workers", "1", "--ssl-certfile", "/runtime/api.crt", "--ssl-keyfile", "/runtime/api.key"]
     env_file: .local/api.env
     environment:
       AWS_CA_BUNDLE: /runtime/ca.pem
@@ -18,6 +21,8 @@ services:
       AWS_EC2_METADATA_DISABLED: "true"
     volumes:
       - ./.local/ca.pem:/runtime/ca.pem:ro
+      - ./.local/api.crt:/runtime/api.crt:ro
+      - ./.local-tls/api.key:/runtime/api.key:ro
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]

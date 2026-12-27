@@ -223,6 +223,7 @@ __marimo__/
 .streamlit/secrets.toml
 
 .local/
+.local-tls/
 **/.terraform/
 *.tfstate
 *.tfstate.*

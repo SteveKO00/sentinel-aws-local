@@ -5,7 +5,19 @@ umask 077
 # Match bind-mount ownership; never loosen permissions or disable state locking.
 runtime_user="$(id -u):$(id -g)"
 test "$(id -u)" -ne 0
-mkdir -p .local
+export SENTINEL_RUNTIME_USER="$runtime_user"
+mkdir -p .local .local-tls
+chmod 700 .local-tls
+# One-run self-signed ingress identity, never shared with other containers.
+openssl req -x509 -newkey rsa:2048 -sha256 -nodes -days 1 \
+  -subj /CN=localhost \
+  -addext 'subjectAltName=IP:127.0.0.1,DNS:localhost' \
+  -addext 'basicConstraints=critical,CA:FALSE' \
+  -addext 'keyUsage=critical,digitalSignature,keyEncipherment' \
+  -addext 'extendedKeyUsage=serverAuth' \
+  -keyout .local-tls/api.key -out .local/api.crt >/dev/null
+chmod 600 .local-tls/api.key
+chmod 644 .local/api.crt
 # Empty placeholders allow Compose to resolve the model before provisioning.
 touch .local/api.env .local/worker.env .local/provision.env .local/ca.pem
 docker compose --profile tools build

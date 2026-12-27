@@ -1,5 +1,5 @@
 # Project State
-Ngày cập nhật: 2026-12-26
+Ngày cập nhật: 2026-12-27
 ADR-001: APPROVED.
 Repository: SteveKO00/sentinel-aws-local; branch dev; main chỉ merge PR sau MVP và phê duyệt.
 
@@ -9,7 +9,7 @@ Repository: SteveKO00/sentinel-aws-local; branch dev; main chỉ merge PR sau MV
 - [x] Bước 1 — đã triển khai ingestion-api và hai event contract; unit/contract tests đạt.
 - [x] Bước 1 — DONE: toàn bộ 8 quality gates đạt trong Actions run 51888678227.
 - [x] Bước 2 — DONE: 8/8 quality gates passed, Actions run 51891354052.
-- [ ] Bước 3 — candidate implementation; verification pending.
+- [ ] Bước 3 — E2E baseline passed; ingress TLS candidate and restart verification pending.
 - [ ] Bước 4 — chưa triển khai.
 
 GitHub API đã đọc bốn tài liệu từ dev; commit bootstrap/ref đã xác minh. Git CLI DNS lỗi ở lượt bootstrap; dùng GitHub API để đồng bộ tree/commit trên dev, không force push. Không sửa main.
@@ -137,3 +137,8 @@ Bước 1 và Bước 2 DONE. Bước 3 đang kiểm chứng; không bắt đầ
 ## Step 3 remediation — run 51988384573
 - Provider 6.22.0: Terraform validate and apply succeeded (9 resources added). Bootstrap then failed with EROFS writing /runtime/api.env; E2E skipped. Prior CLI volume override did not produce an effective writable mount in this run.
 - Separate bootstrap service explicitly mounts /runtime read-write; integration service retains read-only mount. Both retain host UID/GID, internal namespace, TLS, capabilities restrictions and no-new-privileges. Add integration assertion of read-only mount via /proc/self/mountinfo. No secrets logged, no gate waiver. Reverification pending; Step 3 not Done.
+
+## Step 3 baseline verification + ingress TLS remediation — 2026-12-27
+- Source commit 4f9bc78e0129676d8101fb8519015244d755cc8f, Actions https://github.com/SteveKO00/sentinel-aws-local/actions/runs/51989380839: completed success. Terraform fmt/validate/apply (9 resources), real SQS/S3/DynamoDB E2E, duplicate/conflict/DLQ, PENDING recovery and S3 conditional overwrite rejection, negative IPv4 egress/no default route and integration read-only mount; 4 tests passed (1 pytest cache warning). No IAM enforcement proof.
+- Remaining ADR-001 gap: client-to-ingestion was HTTP, even though SDK-to-emulator traffic used HTTPS. New candidate generates a one-day self-signed leaf with localhost and 127.0.0.1 SANs, mode 0600 key in separate ignored directory (mounted read-only only into ingestion), non-root host UID/GID. E2E now uses explicit trust; separate host and internal TLS positive/negative checks, plaintext rejection. No disabled certificate checks, no JWT over HTTP.
+- Added a destructive, CI-only restart probe after E2E: stop application containers, restart emulator, refresh local CA and credentials, assert empty S3/DynamoDB/SQS under the emulator account, then clean up stale Terraform state. Pending: run CI on this candidate (including restart probe). Step 3 is not DONE and Step 4 remains blocked. Shared namespace is not service-to-service isolation; only host loopback API published. No production AWS, main or branch-protection changes.
