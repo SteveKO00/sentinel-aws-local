@@ -19,3 +19,12 @@ Sources: https://github.com/SteveKO00/sentinel-aws-local/actions/runs/5197920965
 - **Debugging:** CI 51989380839 xanh nhưng test POST dùng URL HTTP; đây là thiếu coverage security, không phải bằng chứng TLS. Không sửa bằng cách bỏ certificate verification, mở port emulator hay thay ADR.
 - **Verification:** baseline 9 resources, 4 tests passed, source 4f9bc78e0129676d8101fb8519015244d755cc8f, [run 51989380839](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/51989380839). TLS candidate và test restart persistence (dừng service, restart emulator, xác minh S3/DynamoDB/SQS mất tài nguyên, cleanup) chưa có kết quả CI. Emulator không chứng minh IAM enforcement.
 - **Lessons learned:** Green CI chỉ chứng minh các assertion hiện có. Câu hỏi: JWT có bảo mật nội dung khi dùng HTTP không? Không; token có thể bị đọc và phát lại. Phải dùng TLS với hostname/certificate verification.
+
+## Run 52050467855 — Host ingress connection refused
+
+- **Objective:** truy cập API qua HTTPS từ mock client trên Linux host mà không phá egress isolation.
+- **Fundamentals:** Docker internal bridge không có default route; host vẫn có thể kết nối trực tiếp bridge IP. Port forwarding khác TLS termination: relay chỉ chuyển byte mã hóa, TLS vẫn kết thúc ở API.
+- **Implementation (candidate):** host-side Python TCP relay bind riêng 127.0.0.1:8080, target inspected internal bridge, 32 connection slots, local-up/down quản lý lifecycle. Không thêm business service, không đổi emulator, không mở network ngoài.
+- **Debugging:** run 52050467855 build/provision/start PASS, host TLS connection refused sau 60 giây; ps hiển thị 8080/tcp, không có host binding. Không đổi internal: true thành false; không skip host test.
+- **Verification:** [run 52050467855](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/52050467855) FAIL; E2E và restart SKIPPED. Relay chưa kiểm chứng Docker CI. Docker reference: https://docs.docker.com/reference/cli/docker/network/create/#network-internal-mode---internal.
+- **Lessons learned:** EXPOSE hoặc port trong compose model không chứng minh host có listener. Test trust boundary từ phía client thật.

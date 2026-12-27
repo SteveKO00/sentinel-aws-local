@@ -35,3 +35,16 @@ docker compose run --rm terraform validate
 docker compose run --rm --user "$runtime_user" terraform apply -input=false -auto-approve -state=/runtime/terraform.tfstate
 docker compose run --rm --user "$runtime_user" bootstrap python /tests/bootstrap.py
 docker compose up -d ingestion-api evidence-worker
+# Docker internal bridges intentionally do not publish ports. Keep egress isolation;
+# a host-only TCP relay sends encrypted bytes directly to the API on the bridge.
+test "$(docker network inspect --format '{{.Internal}}' sentinel-local_isolated)" = true
+bridge_ip="$(docker inspect --format '{{(index .NetworkSettings.Networks "sentinel-local_isolated").IPAddress}}' "$(docker compose ps -q aws-emulator)")"
+test ! -e .local/ingress.pid
+nohup python3 "$PWD/scripts/loopback-forward.py" "$bridge_ip" > .local/ingress.log 2>&1 &
+relay_pid=$!
+i=0
+until test -s .local/ingress.pid; do
+  kill -0 "$relay_pid"
+  i=$((i+1)); test "$i" -lt 10; sleep 1
+done
+test "$(cat .local/ingress.pid)" = "$relay_pid"

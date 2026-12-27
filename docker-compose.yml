@@ -3,8 +3,7 @@ services:
   aws-emulator:
     build: ./infra/emulator
     networks: [isolated]
-    ports:
-      - "127.0.0.1:8080:8080"
+    # The internal bridge is never published; local-up starts a host-only TLS passthrough.
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     mem_limit: 2g
