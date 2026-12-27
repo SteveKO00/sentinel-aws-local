@@ -107,3 +107,7 @@ Bài tập: giải thích vì sao OPA policy trên plan không chứng minh runt
 ## 27/12/2026 — P0 capability evidence
 
 Run [52122885079](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/52122885079), source `90716f6`: STS identity, KMS ListKeys, S3 GetBucketLogging responded; S3 Control failed at endpoint connection. OPA 18/18 and E2E 11/11 passed, both security scans failed. A successful list API does not establish encryption or IAM enforcement. Next candidate tests CreateKey, Encrypt and Decrypt in disposable local CI, without changing runtime permissions or storing sensitive output. Result pending. Keep all gates and existing architecture.
+
+## KMS verification — run 52140710342
+- Source 493b17bd266e52f01dfa4b71ea52bf110749f68e; regression 52140710322 PASS. OPA 18/18, Terraform 14, E2E 11/11 (37.44s), TLS/isolation/persistence PASS; image and FS gates FAIL, five infrastructure findings unchanged. KMS CreateKey and Encrypt api_success, Decrypt roundtrip_verified on emulator 1.0.1400. S3 Control still EndpointConnectionError.
+- Candidate: separate disposable bucket and key, block public access, configure default SSE-KMS with bucket key disabled, read back configuration, put object without explicit encryption header, verify HeadObject encryption/key metadata and GetObject round trip. No change to evidence bucket, Terraform inventory or service IAM. API errors recorded as compatibility evidence, not acceptance; mismatches fail. No physical encryption or IAM enforcement claim. CI pending. Supply chain blocker remains open.
