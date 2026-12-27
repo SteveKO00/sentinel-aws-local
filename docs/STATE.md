@@ -221,3 +221,8 @@ Bước 1–3 DONE; Bước 4 đã được giao, triển khai trên dev. Không
 ## ADR-002 — 27/12/2026
 
 Đã chốt kiến trúc và cập nhật tài liệu. Baseline mã nguồn vẫn là `e06e3de`, [CI 52102439730](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/52102439730). Hai gate Trivy vẫn lỗi. Chưa triển khai STS cho runtime, KMS, access logging hay metrics mới. Giữ hai ứng dụng, không AWS thật. Lượt sau kiểm tra lại dev và CI trước khi tiếp tục.
+
+## P0 discovery candidate — 27/12/2026
+
+- Verified baseline artifact 17973339213 directly: Terraform Core 5 HIGH (Go 1.26.11 and x/net 0.62.0); AWS provider 55 HIGH and 2 CRITICAL (CVE-2026-33186 gRPC and CVE-2025-68121 Go stdlib). Core fixes require Go 1.26.12 or 1.27.5 and x/net 0.64.0 according to Trivy. Upstream latest stable API returned Core 1.17.3 and provider 6.75.0; emulator issue #56 remains open. Pins unchanged pending verified compatibility and scan.
+- Candidate adds isolated read-only capability discovery for STS GetCallerIdentity, KMS ListKeys, S3 GetBucketLogging and S3 Control ListTagsForResource. Results are sanitized status only; account guard and CA required. API success does not establish AssumeRole, encryption, log delivery or IAM enforcement. Existing security gates unchanged. CI pending; no finding claimed resolved.

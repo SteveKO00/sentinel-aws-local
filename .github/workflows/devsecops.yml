@@ -93,6 +93,11 @@ jobs:
       - name: E2E and isolation
         id: e2e
         run: docker compose run --rm --user "$(id -u):$(id -g)" integration python -m pytest -q /tests/test_local.py
+      - name: Read-only emulator capability discovery (P0)
+        run: |
+          mkdir -p "$RUNNER_TEMP/evidence"
+          docker compose run --rm --user "$(id -u):$(id -g)" integration python /tests/probe_capabilities.py > "$RUNNER_TEMP/evidence/capabilities.json"
+          cat "$RUNNER_TEMP/evidence/capabilities.json"
       - name: Verify service health checks
         run: |
           for service in aws-emulator ingestion-api evidence-worker; do
