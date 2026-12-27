@@ -52,3 +52,6 @@ Bài tập: giải thích vì sao OPA policy trên plan không chứng minh runt
 - Debugging: Docker rejected the raw hex ID before Trivy started. This is a tooling failure, not a vulnerability finding.
 - Verification: OPA 6/6, plan/apply 9 resources, TLS and E2E 7/7 (37.42s) PASS; scan failed, downstream checks skipped. Regression run 52061418133 PASS. Fix pending CI.
 - Lessons: trace the immutable identity of the artifact tested and scanned. Never equate scanner startup failure with zero CVEs.
+
+## Run 52067086090 — Supply chain security
+- OPA 6/6, Terraform 9 resources, TLS and E2E 7/7 passed; Trivy exited 1 on Terraform image and uploaded partial evidence. Upgrade Terraform and Alpine first, retain provider compatibility pin for isolated comparison; provider remediation remains required. Collect all vulnerability scan reports without waiving failure; share DB cache, run filesystem scan independently. Do not infer zero CVEs from successful application tests. New CI required.
