@@ -37,3 +37,22 @@ test_public_access_denied if {
     violations := terraform.deny with input as bad
     "public access block must enable all four flags" in violations
 }
+
+test_queue_encryption_disabled_denied if {
+    bad := {"resource_changes":[{"address":"aws_sqs_queue.events","change":{"after":{"sqs_managed_sse_enabled":false}}}]}
+    violations := terraform.deny with input as bad
+    "SQS managed encryption must be enabled" in violations
+}
+test_queue_encryption_missing_denied if {
+    bad := {"resource_changes":[{"address":"aws_sqs_queue.dlq","change":{"after":{}}}]}
+    violations := terraform.deny with input as bad
+    "SQS managed encryption must be enabled" in violations
+}
+test_queue_encryption_enabled if {
+    good := {"resource_changes":[
+        {"address":"aws_sqs_queue.events","change":{"after":{"sqs_managed_sse_enabled":true}}},
+        {"address":"aws_sqs_queue.dlq","change":{"after":{"sqs_managed_sse_enabled":true}}}
+    ]}
+    violations := terraform.deny with input as good
+    not "SQS managed encryption must be enabled" in violations
+}

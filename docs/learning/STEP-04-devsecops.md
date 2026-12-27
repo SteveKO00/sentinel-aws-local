@@ -63,3 +63,11 @@ Bài tập: giải thích vì sao OPA policy trên plan không chứng minh runt
 - Debugging: Trivy DS-0002 HIGH found missing USER even though several commands already override uid. Do not use chmod 777 or suppress the finding.
 - Verification: prior regression PASS; image/FS gates FAIL, new candidate pending. SQS/S3 encryption and provider vulnerabilities still open.
 - Lessons: test the default image configuration independently from the deployment configuration.
+
+## Run 52074993150 — SQS encryption configuration
+- Objective: address AWS-0096 on both queues.
+- Fundamentals: SSE-SQS uses SQS-managed encryption; no customer KMS key or new runtime IAM permission is required. Emulator metadata is not physical encryption proof.
+- Implementation: explicit Terraform attributes, fail-closed OPA rule and three focused tests, two parametrized HTTPS integration checks.
+- Debugging: non-root remediation verified; image/FS gates still fail. Do not suppress findings or change IAM to make a scan pass.
+- Verification: previous run non-root, OPA 6/6, apply 9 resources and E2E 7/7 pass. New candidate pending CI.
+- Lessons: distinguish configured control, API-visible behavior, and real security enforcement.

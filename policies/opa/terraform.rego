@@ -111,3 +111,10 @@ iam_deny contains "IAM policy violates exact action/resource allowlist" if {
     some role in {"api", "worker"}
     not valid_policy(input.policies[role], role)
 }
+
+# SSE-SQS is required explicitly for both local queues. Missing/unknown is denied.
+deny contains "SQS managed encryption must be enabled" if {
+    some r in changes
+    r.address in {"aws_sqs_queue.dlq", "aws_sqs_queue.events"}
+    object.get(r.change.after, "sqs_managed_sse_enabled", false) != true
+}

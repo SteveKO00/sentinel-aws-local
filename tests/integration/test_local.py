@@ -135,3 +135,15 @@ def test_tls_trust_required(port, certificate):
 
 def test_ingress_private_key_not_shared():
     assert not (ROOT / "api.key").exists()
+
+
+@pytest.mark.parametrize("queue_name", ["sentinel-events", "sentinel-dlq"])
+def test_queue_encryption_configuration(queue_name):
+    # Verify API-visible configuration, not physical encryption in the emulator.
+    sqs = client("sqs")
+    url = sqs.get_queue_url(QueueName=queue_name)["QueueUrl"]
+    assert url.startswith("https://127.0.0.1:9297/")
+    attributes = sqs.get_queue_attributes(
+        QueueUrl=url, AttributeNames=["SqsManagedSseEnabled"]
+    )["Attributes"]
+    assert attributes.get("SqsManagedSseEnabled") == "true"
