@@ -1,6 +1,14 @@
-FROM python:3.13-alpine
-RUN apk upgrade --no-cache && pip install --no-cache-dir boto3==1.43.18 "urllib3>=2.8.0,<3" "PyJWT>=2.14.0,<3" pytest==9.0.2
+FROM python:3.13-alpine AS base
+RUN apk upgrade --no-cache
+
+FROM base AS build
+RUN python -m venv /opt/venv && /opt/venv/bin/pip install --no-cache-dir --upgrade pip "setuptools>=78.1.1" && /opt/venv/bin/pip install --no-cache-dir boto3==1.43.18 "urllib3>=2.8.0,<3" "PyJWT>=2.14.0,<3" pytest==9.0.2 && /opt/venv/bin/pip check && /opt/venv/bin/pip uninstall -y setuptools pip
+
+FROM base AS runtime
+# Keep test dependencies, not packaging tools or their vendored libraries.
+RUN python -m pip uninstall -y setuptools pip && rm -rf /usr/local/lib/python3.13/ensurepip
+ENV PATH="/opt/venv/bin:$PATH" PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+COPY --from=build /opt/venv /opt/venv
 COPY tests/integration /tests
 WORKDIR /tests
-ENV PYTHONDONTWRITEBYTECODE=1
 USER 10001:10001

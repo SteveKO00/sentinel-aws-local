@@ -71,3 +71,11 @@ Bài tập: giải thích vì sao OPA policy trên plan không chứng minh runt
 - Debugging: non-root remediation verified; image/FS gates still fail. Do not suppress findings or change IAM to make a scan pass.
 - Verification: previous run non-root, OPA 6/6, apply 9 resources and E2E 7/7 pass. New candidate pending CI.
 - Lessons: distinguish configured control, API-visible behavior, and real security enforcement.
+
+## Run 52078062071 — Packaging-tool attack surface
+- Objective: eliminate unnecessary packaging tooling and its vendored dependencies in integration/bootstrap runtime.
+- Fundamentals: multi-stage build separates install-time tools from runtime dependencies; pip may vendor its own libraries independently of the installed application versions.
+- Implementation: build venv with existing requirements, pip check, uninstall setuptools/pip in venv and base runtime, remove ensurepip, copy only venv and tests, retain numeric non-root.
+- Debugging: downloaded artifact confirms five HIGH findings per tool image in msgpack/setuptools/urllib3; no findings suppressed. Actual package origin and final remediation pending rescan.
+- Verification: previous OPA 9/9, E2E 9/9, SQS AWS-0096 gone, regression PASS; full security gate still FAIL. New candidate pending.
+- Lessons: scanner reports can include vendored dependencies and bundled wheels; upgrade or remove only unused tooling and verify the resulting image.
