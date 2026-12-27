@@ -5,7 +5,8 @@ FROM base AS build
 WORKDIR /build
 COPY pyproject.toml ./
 COPY src/ ./src/
-RUN python -m venv /opt/venv && /opt/venv/bin/pip install --no-cache-dir --upgrade pip "setuptools>=78.1.1" && /opt/venv/bin/pip install --no-cache-dir . && /opt/venv/bin/pip check && /opt/venv/bin/pip uninstall -y setuptools pip
+COPY requirements.lock /tmp/requirements.lock
+RUN python -m venv /opt/venv && /opt/venv/bin/pip install --no-cache-dir --upgrade pip==26.3.1 setuptools==84.2.1 && /opt/venv/bin/pip install --no-cache-dir --no-build-isolation -r /tmp/requirements.lock . && /opt/venv/bin/pip check && /opt/venv/bin/pip uninstall -y setuptools pip
 
 FROM base AS runtime
 # Remove build tooling from the runtime, including bundled ensurepip wheels.

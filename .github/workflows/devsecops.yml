@@ -34,7 +34,9 @@ jobs:
           python-version: '3.13'
       - name: Install service and test tools
         working-directory: services/${{ matrix.service }}
-        run: python -m pip install '.[dev]'
+        run: |
+          python -m pip install -r requirements-dev.lock '.[dev]'
+          python -m pip check
       - name: Lint and format
         working-directory: services/${{ matrix.service }}
         run: |

@@ -2,7 +2,8 @@ FROM python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141
 RUN apk upgrade --no-cache
 
 FROM base AS build
-RUN python -m venv /opt/venv && /opt/venv/bin/pip install --no-cache-dir --upgrade pip "setuptools>=78.1.1" && /opt/venv/bin/pip install --no-cache-dir boto3==1.43.18 "urllib3>=2.8.0,<3" "PyJWT>=2.14.0,<3" pytest==9.0.2 && /opt/venv/bin/pip check && /opt/venv/bin/pip uninstall -y setuptools pip
+COPY tests/integration/requirements.lock /tmp/requirements.lock
+RUN python -m venv /opt/venv && /opt/venv/bin/pip install --no-cache-dir --upgrade pip==26.3.1 setuptools==84.2.1 && /opt/venv/bin/pip install --no-cache-dir --no-build-isolation -r /tmp/requirements.lock && /opt/venv/bin/pip check && /opt/venv/bin/pip uninstall -y setuptools pip
 
 FROM base AS runtime
 # Keep test dependencies, not packaging tools or their vendored libraries.
