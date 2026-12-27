@@ -61,10 +61,13 @@ deny contains "IAM configuration references missing or unexpected" if {
     some address, refs in policy_refs
     not correct_references(address, refs)
 }
+is_iam_reference(v) if endswith(v, ".arn")
+is_iam_reference(v) if endswith(v, ".name")
+
 correct_references(address, refs) if {
     some r in config_resources
     r.address == address
-    actual := {v | some field in ["policy", "user"]; some v in r.expressions[field].references; endswith(v, ".arn") or endswith(v, ".name")}
+    actual := {v | some field in ["policy", "user"]; some v in r.expressions[field].references; is_iam_reference(v)}
     actual == refs
 }
 

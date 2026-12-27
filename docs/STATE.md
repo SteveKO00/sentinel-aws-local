@@ -157,3 +157,7 @@ Bước 1–3 DONE; Bước 4 đã được giao, triển khai trên dev. Không
 ## Step 4 candidate — 2026-12-27
 - Added dev-only full workflow with separate service quality, full-history Gitleaks, verified OPA, local plan/public access/inventory gate before apply, materialized IAM exact allowlist gate after apply, E2E, image scans/SBOM, tracked-source filesystem scan, evidence artifact and aggregate gate. No raw plan/state uploaded.
 - Tool release SHA256 and action commit pins sourced from GitHub release/ref metadata. Existing Trivy digest retained. Full dependency/base image locking, provider security assessment, scanner findings and branch protection remain open. No pass claim until actual CI completes. Prior Step 3 verification remains available.
+
+## Step 4 remediation — run 52053476300
+- Both quality jobs passed (Ruff, Pytest, Bandit); full-history Gitleaks passed. OPA installation checksum passed, but policy loading failed on two syntax errors: infix `or` in a comprehension and `with` inside a function argument. Terraform plan, full E2E, scans and SBOM skipped; aggregate gate failed. Independent Step 3 regression run 52053476166 passed.
+- Replace infix disjunction with two incremental helper rules; evaluate policy with input override before counting or checking membership. Preserve exact permission allowlists, all deny conditions and all positive/negative assertions. Reverification pending. No gate waiver.

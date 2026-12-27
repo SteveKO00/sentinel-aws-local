@@ -28,3 +28,11 @@ Bài tập: giải thích vì sao OPA policy trên plan không chứng minh runt
 - Implementation: workflow devsecops.yml; OPA inventory/public access + IAM exact allowlist; Gitleaks full history; Trivy/SBOM; aggregate gate; threat model.
 - Debugging/Verification: CI pending, chưa tuyên bố pass. Pin đầy đủ dependencies/base image còn thiếu.
 - Lessons: SBOM là inventory, scan là evidence tại thời điểm quét; OPA không chứng minh IAM runtime enforcement.
+
+## Run 52053476300 — Rego parse errors
+- Objective: OPA must load and run all policy tests before provisioning.
+- Fundamentals: Rego expresses OR via multiple rules with the same head; `with` modifies an expression, not an argument within `count()`.
+- Implementation: incremental `is_iam_reference` rules and intermediate `violations` binding in tests.
+- Debugging: parse errors at terraform.rego:67 and terraform_test.rego:14; no actual policy verdict was reached.
+- Verification: quality and Gitleaks passed; OPA failed, downstream checks skipped; regression run 52053476166 passed. Fix pending CI.
+- Lessons: syntax failure is not evidence of denied infrastructure; keep fail-closed behavior and rerun all checks.
