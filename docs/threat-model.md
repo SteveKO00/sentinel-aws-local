@@ -15,3 +15,7 @@ Scope: ADR-001, two services, isolated emulator. Not a production security certi
 | Restart/data loss | Disposable local state | Verified restart clears S3/DDB/SQS; production backup and DR deferred |
 
 Trust boundaries: client -> local HTTPS API -> SQS -> worker -> S3/DDB; CI/build network separate from isolated runtime. Host relay forwards encrypted bytes only. No AWS account, no main deployment.
+
+## ADR-002 — Approved controls pending runtime verification
+
+See [ADR-002](adr/ADR-002.md). Test session expiry and role separation, key unavailability, delayed logging, DLQ replay and reconciliation. Keep provisioning credentials out of applications. Record results in [STATE](STATE.md) before claiming coverage.

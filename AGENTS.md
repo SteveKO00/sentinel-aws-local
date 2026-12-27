@@ -1,7 +1,8 @@
 # AGENTS.md — execution-flight-recorder
 
 ## Quy tắc làm việc
-- ADR-001 đã được duyệt. Đọc docs/ARCHITECTURE.md, docs/STATE.md, docs/TASKS.md trước khi sửa repo.
+- ADR-001 vẫn có hiệu lực. ADR-002 đã được duyệt có điều kiện ngày 27/12/2026. Đọc docs/ARCHITECTURE.md, docs/adr/ADR-002.md, docs/STATE.md và docs/TASKS.md trước khi sửa repo. Không xin duyệt lại các thử nghiệm local đã chốt.
+- Xác minh HEAD dev và CI trước khi làm. Nếu HEAD chỉ đổi tài liệu, đối chiếu run của commit đổi mã gần nhất. Phối hợp lượt tự động và thủ công để không commit trùng. Ghi SHA, run, kết quả và blocker vào STATE.md. Khi thay đổi kiến trúc đã chạy, cập nhật sơ đồ README.md và phân biệt với mục tiêu.
 - Repository SteveKO00/sentinel-aws-local; chỉ phát triển và commit trên dev. Không push main, không force push. Merge dev → main bằng PR chỉ sau khi MVP hoàn tất, security gates đạt và người dùng duyệt.
 - Chỉ thực hiện bước được giao; đổi kiến trúc phải đề xuất ADR mới và xin duyệt.
 - Mỗi bước có test, kết quả kiểm tra thực tế và cập nhật STATE.md; không đánh dấu Done khi chưa đạt tiêu chí.

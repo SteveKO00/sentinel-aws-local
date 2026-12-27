@@ -1,5 +1,5 @@
 # Implementation Roadmap
-ADR-001 approved. Tuần tự trên dev, mỗi bước commit riêng; chỉ chuyển bước khi người dùng duyệt và Done đạt. Cập nhật STATE.md với kết quả thật. Không merge main trước MVP hoàn tất/security review/phê duyệt.
+ADR-001 và [ADR-002](adr/ADR-002.md) đã duyệt. Tuần tự trên dev, mỗi bước commit riêng; chỉ chuyển bước khi người dùng duyệt và Done đạt. Cập nhật STATE.md với kết quả thật. Không merge main trước MVP hoàn tất/security review/phê duyệt.
 
 ## Bước 1 — Ingestion API & Event Contract (DONE)
 Scope: services/ingestion-api/, contracts/, docs/STATE.md.
@@ -38,5 +38,25 @@ Scope: .github/workflows/, policies/opa/, tests/security/, tests/e2e/, docs/thre
 - [ ] E2E emulator CI, không AWS credential thật; pin dependencies/actions; scan report.
 **Done:** pipeline xanh baseline; policy violation bị chặn trong test; E2E pass; SBOM/report truy xuất được; required checks/branch protection nếu có quyền, nếu không ghi blocker. PR dev → main chỉ sau review và người dùng duyệt.
 
+### Phần đã duyệt trong Bước 4
+
+- [ ] P0 — Kiểm chứng bản vá Terraform CLI/provider với S3 Control và TLS, quét lại đủ sáu image.
+- [ ] P0 — Lập bảng tương thích STS, KMS, S3 Logging theo phiên bản emulator.
+- [ ] P1 — Thử provider riêng, role, hết hạn, cấp lại phiên, OPA trước và sau apply.
+- [ ] P2 — Thử KMS cho S3, sau đó đánh giá DynamoDB. Kiểm tra log, phục hồi và replay riêng.
+- [ ] Đối chiếu tất cả phát hiện với CI. Giữ Bước 4 mở nếu gate chưa đạt, kể cả khi emulator thiếu API.
+
+## Lộ trình mở rộng sau MVP
+
+Các bước dưới đây mở rộng năng lực đã thử trong Bước 4. Không chuyển lỗi chặn nghiệm thu sang các bước này.
+
+| Bước | Phạm vi | Kết quả mong đợi |
+|---|---|---|
+| 05 | Identity & Access Management | Kiểm thử vòng đời danh tính dài hạn, tách quyền và thay phiên |
+| 06 | Data Protection & Audit | Chính sách khóa, lưu giữ và bằng chứng truy vết |
+| 07 | Observability & Incident Recovery | Chỉ số vận hành, quy trình replay, đối soát và diễn tập sự cố |
+| 08 | Production Architecture Blueprint | Thiết kế EKS, Pod Identity, CloudTrail, CloudWatch và Object Lock. Chưa cấp quyền triển khai |
+
 ## Handoff
-> Đọc AGENTS.md, docs/ARCHITECTURE.md, docs/STATE.md và docs/TASKS.md. Triển khai Bước 4, ghi bằng chứng thực tế trước khi đánh dấu DONE.
+
+Đọc [AGENTS.md](../AGENTS.md), [ADR-001](ARCHITECTURE.md), [ADR-002](adr/ADR-002.md) và [STATE](STATE.md). Kiểm tra HEAD và CI, tiếp tục mục chưa đạt của Bước 4. Ghi bằng chứng thực tế trước khi đánh dấu DONE.

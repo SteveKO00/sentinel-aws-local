@@ -3,6 +3,8 @@ ADR-001 | v1.0 | Approved | Local-first | Microservices Monorepo
 Repository: SteveKO00/sentinel-aws-local. Development: dev; production branch: main.
 Hệ thống thu thập, lưu trữ và kiểm tra tính toàn vẹn sự kiện thực thi giao dịch phục vụ audit và điều tra sự cố. Không giao dịch, kết nối sàn hay quản lý private key.
 
+> [ADR-002](adr/ADR-002.md) đã được duyệt ngày 27/12/2026. Sơ đồ dưới đây là nền tảng ADR-001. Xem [README](../README.md) để phân biệt luồng hiện tại và kiến trúc đích, [STATE](STATE.md) để kiểm tra bằng chứng.
+
 ## 1. Sơ đồ kiến trúc
 ```mermaid
 flowchart TD
@@ -10,8 +12,8 @@ flowchart TD
         C["Trading Bot / Mock Client"]
     end
     subgraph TB1["TB1 - Application Layer"]
-        A["Service A<br/>Ingestion API<br/>FastAPI"]
-        B["Service B<br/>Evidence Worker<br/>Python"]
+        A["Service A · Ingestion API · FastAPI"]
+        B["Service B · Evidence Worker · Python"]
     end
     subgraph TB2["TB2 - AWS Emulator"]
         Q["SQS - Event Queue"]
@@ -109,7 +111,7 @@ Mỗi service có dependency, image, unit test và deployment riêng; chỉ chia
 | Policy | OPA kiểm tra Terraform plan |
 
 Worker PENDING → COMPLETED, deterministic S3 key, kiểm tra hash, ACK sau hoàn tất; cùng ID khác hash là conflict.
-### IAM
+### IAM hiện tại theo ADR-001
 - ingestion-api: chỉ sqs:SendMessage trên queue; không S3, DynamoDB, IAM.
 - evidence-worker: sqs:ReceiveMessage, DeleteMessage, ChangeMessageVisibility trên queue; s3:PutObject/GetObject trên prefix; dynamodb:GetItem/PutItem/UpdateItem trên table. Không s3:DeleteObject, IAM, quản trị.
 - Terraform provisioner identity tách runtime.
@@ -132,11 +134,13 @@ Hai service cô lập quyền, scale độc lập, giảm blast radius, lỗi ar
 | Local Terraform state | S3 remote state |
 | Local images | ECR |
 
-Business logic giữ nguyên, đổi infrastructure/identity/config. Persistence (giả định RAM ban đầu), Terraform/API compatibility cần kiểm chứng theo version; pin version, smoke test, kiểm chứng IAM/Object Lock trên AWS thật trước production khi được duyệt. SHA-256 không đảm bảo bất biến.
+Business logic giữ nguyên, đổi infrastructure/identity/config. Restart emulator đã được kiểm chứng làm mất dữ liệu local. Kiểm tra tương thích Terraform và API theo phiên bản, pin version, smoke test, kiểm chứng IAM/Object Lock trên AWS thật trước production khi được duyệt. SHA-256 không đảm bảo bất biến.
 
 ## 5. Roadmap
 1. Ingestion API + contract.
 2. Evidence Worker.
 3. Infrastructure + local runtime.
-4. DevSecOps CI.
+4. DevSecOps CI và thử nghiệm có điều kiện theo ADR-002.
+
+Phần mở rộng sau MVP gồm danh tính nâng cao, bảo vệ dữ liệu, quan sát và phục hồi, thiết kế production.
 Xem [TASKS.md](TASKS.md), [STATE.md](STATE.md). Chi phí tài nguyên AWS local/CI mục tiêu 0 USD, không gồm máy chạy/runner.

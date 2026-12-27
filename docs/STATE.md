@@ -1,7 +1,11 @@
 # Project State
 Ngày cập nhật: 2026-12-27
-ADR-001: APPROVED.
+ADR-001: APPROVED. [ADR-002](adr/ADR-002.md): APPROVED ngày 27/12/2026, triển khai có điều kiện trên dev.
 Repository: SteveKO00/sentinel-aws-local; branch dev; main chỉ merge PR sau MVP và phê duyệt.
+
+## Bàn giao ngày 27/12/2026
+
+Chủ dự án đã duyệt phương án triển khai từng phần. Tiếp tục [Bước 4](TASKS.md) từ P0. Xem [README](../README.md) để phân biệt sơ đồ hiện tại với mục tiêu. Những ghi chú chờ duyệt ADR-002 trong nhật ký cũ đã hết hiệu lực.
 
 ## Trạng thái
 - [x] Chốt execution-flight-recorder, hai microservices.
@@ -213,3 +217,7 @@ Bước 1–3 DONE; Bước 4 đã được giao, triển khai trên dev. Không
 - Last executable change e06e3de930168bb4dc0f826cd0cdbe57367e8bc2. This follow-up is documentation only, excluded by workflow paths. Step 1/2/3 workflows passed, quality and secrets passed, OPA 18/18, Terraform apply 14, E2E 11/11 with one warning, persistence passed.
 - Verified six SBOMs and six image reports in artifact 17973339213. Terraform CLI 5 HIGH, AWS provider 55 HIGH and 2 CRITICAL. Other five images zero HIGH/CRITICAL. Filesystem AWS-0025 LOW, AWS-0089 LOW, AWS-0123 MEDIUM twice, AWS-0132 HIGH. Both gates correctly failed. Step 4 remains IN PROGRESS.
 - Next: assess patched Terraform binaries compatible with verified emulator TLS and S3 Control. [Identity and storage proposal](STEP04-identity-storage-proposal.md) pending review under AGENTS.md. No change to approved ADR-001, no waiver.
+
+## ADR-002 — 27/12/2026
+
+Đã chốt kiến trúc và cập nhật tài liệu. Baseline mã nguồn vẫn là `e06e3de`, [CI 52102439730](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/52102439730). Hai gate Trivy vẫn lỗi. Chưa triển khai STS cho runtime, KMS, access logging hay metrics mới. Giữ hai ứng dụng, không AWS thật. Lượt sau kiểm tra lại dev và CI trước khi tiếp tục.
