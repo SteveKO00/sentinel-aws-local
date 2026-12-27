@@ -80,6 +80,12 @@ jobs:
         run: '"$SENTINEL_OPA" test -v policies/opa'
       - name: Build, Terraform plan policy, apply and IAM policy
         run: sh scripts/local-up.sh
+      - name: Verify tool image default users
+        run: |
+          for service in terraform integration bootstrap; do
+            test "$(docker image inspect "sentinel-local-$service" --format '{{.Config.User}}')" = '10001:10001'
+            docker run --rm --network none --entrypoint sh "sentinel-local-$service" -c 'test "$(id -u)" -ne 0'
+          done
       - name: Host TLS
         run: python3 scripts/check-ingress.py
       - name: E2E and isolation

@@ -55,3 +55,11 @@ Bài tập: giải thích vì sao OPA policy trên plan không chứng minh runt
 
 ## Run 52067086090 — Supply chain security
 - OPA 6/6, Terraform 9 resources, TLS and E2E 7/7 passed; Trivy exited 1 on Terraform image and uploaded partial evidence. Upgrade Terraform and Alpine first, retain provider compatibility pin for isolated comparison; provider remediation remains required. Collect all vulnerability scan reports without waiving failure; share DB cache, run filesystem scan independently. Do not infer zero CVEs from successful application tests. New CI required.
+
+## Run 52072141887 — Non-root tool images
+- Objective: enforce least privilege by default, not only by Compose overrides.
+- Fundamentals: Dockerfile USER controls default runtime uid; build-time package installation can remain root. Host UID override is necessary for private bind mounts.
+- Implementation: USER 10001:10001 for Terraform and integration/bootstrap, update integration OS packages; verify image metadata and actual UID with --network none.
+- Debugging: Trivy DS-0002 HIGH found missing USER even though several commands already override uid. Do not use chmod 777 or suppress the finding.
+- Verification: prior regression PASS; image/FS gates FAIL, new candidate pending. SQS/S3 encryption and provider vulnerabilities still open.
+- Lessons: test the default image configuration independently from the deployment configuration.

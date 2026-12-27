@@ -9,8 +9,8 @@ Repository: SteveKO00/sentinel-aws-local; branch dev; main chỉ merge PR sau MV
 - [x] Bước 1 — đã triển khai ingestion-api và hai event contract; unit/contract tests đạt.
 - [x] Bước 1 — DONE: toàn bộ 8 quality gates đạt trong Actions run 51888678227.
 - [x] Bước 2 — DONE: 8/8 quality gates passed, Actions run 51891354052.
-- [ ] Bước 3 — E2E baseline passed; ingress TLS candidate and restart verification pending.
-- [ ] Bước 4 — chưa triển khai.
+- [x] Bước 3 — DONE; acceptance run 52051152556.
+- [ ] Bước 4 — đang triển khai; xem nhật ký CI mới nhất bên dưới.
 
 GitHub API đã đọc bốn tài liệu từ dev; commit bootstrap/ref đã xác minh. Git CLI DNS lỗi ở lượt bootstrap; dùng GitHub API để đồng bộ tree/commit trên dev, không force push. Không sửa main.
 
@@ -174,3 +174,7 @@ Bước 1–3 DONE; Bước 4 đã được giao, triển khai trên dev. Không
 - Quality, Gitleaks, OPA 6/6, Terraform plan/apply 9 resources, TLS and E2E 7/7 (37.63s) passed. Canonical image ID fix worked. Trivy vulnerability scan exited 1 on Terraform image after earlier image scans; partial security evidence artifact 17958259218 uploaded. Filesystem and restart skipped. No aggregate pass.
 - Candidate upgrade Terraform 1.12.2 to official release 1.17.3 (exact required_version), upgrade Alpine packages in build. Retain AWS provider 6.22.0 for this isolated experiment because upstream emulator issue #56 remains open for >=6.23.0 S3 Control account-prefixed hostname. Provider binary remediation remains open; no waiver. No emulator or architecture change.
 - Make vulnerability scan failure accumulate across all six images and preserve final failing exit; share per-run scanner DB cache; run tracked-source FS scan independently even after image failure. No severity/filter exclusions. Reverification pending. Source: https://github.com/hashicorp/terraform/releases/tag/v1.17.3 and https://github.com/aws/aws-emulator/issues/56.
+
+## Step 4 remediation — run 52072141887
+- Terraform 1.17.3 regression 52072141882 passed. Full run 52072141887 passed quality, Gitleaks, OPA 6/6, plan/apply 9 resources, TLS, E2E 7/7 (37.47s). All six image scan groups executed; aggregate image vulnerability gate failed; independent filesystem scan failed, persistence skipped. Evidence artifact 17960918668 uploaded. FS findings include DS-0002 HIGH on Terraform and integration Dockerfiles, SQS encryption AWS-0096 HIGH twice and S3 customer-managed encryption AWS-0132 HIGH; additional findings remain for review.
+- Candidate fix: declare numeric non-root default USER 10001:10001 in Terraform and shared integration/bootstrap images after build-time installs. Retain existing explicit host UID/GID runtime override for private mounts, no permission broadening. Upgrade integration Alpine packages and disable bytecode writes. Add CI checks of configured user and actual isolated container uid. No security gate waived. Reverification pending; provider CVEs and emulator encryption/versioning compatibility remain open.
