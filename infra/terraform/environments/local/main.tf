@@ -84,17 +84,33 @@ resource "aws_iam_user" "api" {
 resource "aws_iam_user" "worker" {
   name = "sentinel-worker"
 }
-resource "aws_iam_user_policy" "api" {
-  name = "send-only"
-  user = aws_iam_user.api.name
+resource "aws_iam_group" "api" {
+  name = "sentinel-api-runtime"
+}
+resource "aws_iam_group_membership" "api" {
+  name  = "sentinel-api-members"
+  group = aws_iam_group.api.name
+  users = [aws_iam_user.api.name]
+}
+resource "aws_iam_group_policy" "api" {
+  name  = "send-only"
+  group = aws_iam_group.api.name
   policy = jsonencode({
     Version   = "2012-10-17"
     Statement = [{ Effect = "Allow", Action = ["sqs:SendMessage"], Resource = "arn:aws:sqs:us-east-1:000000000000:${aws_sqs_queue.events.name}" }]
   })
 }
-resource "aws_iam_user_policy" "worker" {
-  name = "evidence-only"
-  user = aws_iam_user.worker.name
+resource "aws_iam_group" "worker" {
+  name = "sentinel-worker-runtime"
+}
+resource "aws_iam_group_membership" "worker" {
+  name  = "sentinel-worker-members"
+  group = aws_iam_group.worker.name
+  users = [aws_iam_user.worker.name]
+}
+resource "aws_iam_group_policy" "worker" {
+  name  = "evidence-only"
+  group = aws_iam_group.worker.name
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [

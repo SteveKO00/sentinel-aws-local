@@ -198,3 +198,8 @@ Bước 1–3 DONE; Bước 4 đã được giao, triển khai trên dev. Không
 ## Step 4 remediation — run 52091453338
 - All three independent regression workflows passed (52091453287, 52091453299, 52091453279). Full run OPA 12/12, apply 10 resources, E2E 11/11 (37.62s), service and tool health probes, disposable persistence and evidence upload passed. DS-0026 gone. Image and FS gates still failed; artifact 17969066592. Five Terraform findings remain (KMS, logging, direct IAM user policy). Restart CA file initially missing; bounded retry succeeded.
 - Candidate: derive known local ARN strings from fixed account/region and resource names so OPA validates the complete IAM policy and user binding before apply. Preserve the existing exact action/resource allowlist and post-apply check. Add four focused plan policy tests. No new permissions, resources or waiver. Candidate CI pending; this does not resolve direct-user-policy scanner findings or Terraform CVEs.
+
+## Step 4 remediation — run 52093608861
+- dev 8aade9c: quality, secrets, OPA 16/16, apply 10 resources and E2E 11/11 passed. Image and filesystem gates failed (artifact 17970515083). AWS-0143 twice, AWS-0132, AWS-0025 and AWS-0089.
+- Candidate: one dedicated group per runtime user, exclusive memberships and unchanged policy documents. Check membership and policy before and after apply. Five synthetic extractor checks passed locally (valid, missing, duplicate, extra user, swapped group). Two new Rego tests pending CI. Emulator group support and scan result unverified. No runtime enforcement claim.
+- Pin five Dockerfiles to the three base digests resolved by that run. Integration and bootstrap share a Dockerfile. This does not remediate Terraform vulnerabilities. KMS and logging still open.

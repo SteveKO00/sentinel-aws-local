@@ -12,8 +12,12 @@ expected := {
     "aws_dynamodb_table.index": "aws_dynamodb_table",
     "aws_iam_user.api": "aws_iam_user",
     "aws_iam_user.worker": "aws_iam_user",
-    "aws_iam_user_policy.api": "aws_iam_user_policy",
-    "aws_iam_user_policy.worker": "aws_iam_user_policy",
+    "aws_iam_group.api": "aws_iam_group",
+    "aws_iam_group.worker": "aws_iam_group",
+    "aws_iam_group_membership.api": "aws_iam_group_membership",
+    "aws_iam_group_membership.worker": "aws_iam_group_membership",
+    "aws_iam_group_policy.api": "aws_iam_group_policy",
+    "aws_iam_group_policy.worker": "aws_iam_group_policy",
 }
 
 changes := object.get(input, "resource_changes", [])
@@ -54,8 +58,10 @@ deny contains "incorrect evidence bucket" if {
 # IAM policy JSON uses known local account, region and resource names.
 # Check references as well as the complete materialized policy before apply.
 policy_refs := {
-    "aws_iam_user_policy.api": {"aws_sqs_queue.events.name", "aws_iam_user.api.name"},
-    "aws_iam_user_policy.worker": {"aws_sqs_queue.events.name", "aws_s3_bucket.evidence.bucket", "aws_dynamodb_table.index.name", "aws_iam_user.worker.name"},
+    "aws_iam_group_membership.api": {"aws_iam_group.api.name", "aws_iam_user.api.name"},
+    "aws_iam_group_membership.worker": {"aws_iam_group.worker.name", "aws_iam_user.worker.name"},
+    "aws_iam_group_policy.api": {"aws_sqs_queue.events.name", "aws_iam_group.api.name"},
+    "aws_iam_group_policy.worker": {"aws_sqs_queue.events.name", "aws_s3_bucket.evidence.bucket", "aws_dynamodb_table.index.name", "aws_iam_group.worker.name"},
 }
 config_resources := object.get(object.get(object.get(input, "configuration", {}), "root_module", {}), "resources", [])
 deny contains "IAM configuration references missing or unexpected" if {
@@ -69,7 +75,7 @@ is_iam_reference(v) if endswith(v, ".bucket")
 correct_references(address, refs) if {
     some r in config_resources
     r.address == address
-    actual := {v | some field in ["policy", "user"]; some v in r.expressions[field].references; is_iam_reference(v)}
+    actual := {v | some field in ["policy", "group", "users"]; some v in r.expressions[field].references; is_iam_reference(v)}
     actual == refs
 }
 
@@ -148,8 +154,13 @@ deny contains "IAM plan policy or user binding violates allowlist" if {
 }
 valid_planned_iam(role) if {
     some r in changes
-    r.address == sprintf("aws_iam_user_policy.%s", [role])
+    r.address == sprintf("aws_iam_group_policy.%s", [role])
     valid_policy(json.unmarshal(r.change.after.policy), role)
-    r.change.after.user == runtime_user_name[role]
+    group_name := sprintf("sentinel-%s-runtime", [role])
+    r.change.after.group == group_name
+    some membership in changes
+    membership.address == sprintf("aws_iam_group_membership.%s", [role])
+    membership.change.after.group == group_name
+    membership.change.after.users == [runtime_user_name[role]]
 }
 runtime_user_name := {"api": "sentinel-ingestion", "worker": "sentinel-worker"}

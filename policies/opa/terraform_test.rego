@@ -78,26 +78,40 @@ test_recovery_controls_enabled if {
 }
 
 planned_iam := {"resource_changes": [
-    {"address": "aws_iam_user_policy.api", "change": {"after": {"policy": json.marshal(api), "user": "sentinel-ingestion"}}},
-    {"address": "aws_iam_user_policy.worker", "change": {"after": {"policy": json.marshal(worker), "user": "sentinel-worker"}}}
+    {"address": "aws_iam_group_policy.api", "change": {"after": {"policy": json.marshal(api), "group": "sentinel-api-runtime"}}},
+    {"address": "aws_iam_group_policy.worker", "change": {"after": {"policy": json.marshal(worker), "group": "sentinel-worker-runtime"}}},
+    {"address": "aws_iam_group_membership.api", "change": {"after": {"group": "sentinel-api-runtime", "users": ["sentinel-ingestion"]}}},
+    {"address": "aws_iam_group_membership.worker", "change": {"after": {"group": "sentinel-worker-runtime", "users": ["sentinel-worker"]}}}
 ]}
 test_known_plan_iam_allowed if {
     violations := terraform.deny with input as planned_iam
     not "IAM plan policy or user binding violates allowlist" in violations
 }
 test_unknown_plan_iam_denied if {
-    bad := {"resource_changes": [{"address": "aws_iam_user_policy.api", "change": {"after": {"user": "sentinel-ingestion"}}}, planned_iam.resource_changes[1]]}
+    bad := {"resource_changes": [{"address": "aws_iam_group_policy.api", "change": {"after": {"group": "sentinel-api-runtime"}}}, planned_iam.resource_changes[1], planned_iam.resource_changes[2], planned_iam.resource_changes[3]]}
     violations := terraform.deny with input as bad
     "IAM plan policy or user binding violates allowlist" in violations
 }
 test_wrong_plan_user_denied if {
-    bad := {"resource_changes": [{"address": "aws_iam_user_policy.api", "change": {"after": {"policy": json.marshal(api), "user": "sentinel-worker"}}}, planned_iam.resource_changes[1]]}
+    bad := {"resource_changes": [{"address": "aws_iam_group_policy.api", "change": {"after": {"policy": json.marshal(api), "group": "sentinel-worker-runtime"}}}, planned_iam.resource_changes[1], planned_iam.resource_changes[2], planned_iam.resource_changes[3]]}
     violations := terraform.deny with input as bad
     "IAM plan policy or user binding violates allowlist" in violations
 }
 test_wildcard_plan_policy_denied if {
     bad_policy := object.union(api, {"Statement": [{"Effect": "Allow", "Action": "sqs:*", "Resource": "*"}]})
-    bad := {"resource_changes": [{"address": "aws_iam_user_policy.api", "change": {"after": {"policy": json.marshal(bad_policy), "user": "sentinel-ingestion"}}}, planned_iam.resource_changes[1]]}
+    bad := {"resource_changes": [{"address": "aws_iam_group_policy.api", "change": {"after": {"policy": json.marshal(bad_policy), "group": "sentinel-api-runtime"}}}, planned_iam.resource_changes[1], planned_iam.resource_changes[2], planned_iam.resource_changes[3]]}
+    violations := terraform.deny with input as bad
+    "IAM plan policy or user binding violates allowlist" in violations
+}
+
+test_extra_group_member_denied if {
+    bad := json.patch(planned_iam, [{"op": "add", "path": "/resource_changes/2/change/after/users/-", "value": "sentinel-worker"}])
+    violations := terraform.deny with input as bad
+    "IAM plan policy or user binding violates allowlist" in violations
+}
+
+test_swapped_membership_denied if {
+    bad := json.patch(planned_iam, [{"op": "replace", "path": "/resource_changes/3/change/after/group", "value": "sentinel-api-runtime"}])
     violations := terraform.deny with input as bad
     "IAM plan policy or user binding violates allowlist" in violations
 }
