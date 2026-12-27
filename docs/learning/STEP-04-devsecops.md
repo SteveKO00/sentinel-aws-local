@@ -79,3 +79,11 @@ Bài tập: giải thích vì sao OPA policy trên plan không chứng minh runt
 - Debugging: downloaded artifact confirms five HIGH findings per tool image in msgpack/setuptools/urllib3; no findings suppressed. Actual package origin and final remediation pending rescan.
 - Verification: previous OPA 9/9, E2E 9/9, SQS AWS-0096 gone, regression PASS; full security gate still FAIL. New candidate pending.
 - Lessons: scanner reports can include vendored dependencies and bundled wheels; upgrade or remove only unused tooling and verify the resulting image.
+
+## Run 52084552429 — Recovery controls
+- Objective: address AWS-0090 and AWS-0024 without widening runtime IAM.
+- Fundamentals: S3 object versioning and DynamoDB PITR are distinct recovery controls; emulator configuration metadata is not durability proof.
+- Implementation: explicit Terraform settings, exact ten-resource OPA inventory, deny rules, three focused policy tests and two API checks.
+- Debugging: previous packaging remediation left only Terraform HIGH/CRITICAL findings according to automation artifact analysis; FS remains failing.
+- Verification: previous regression PASS, OPA 9/9, E2E 9/9; candidate pending. No claim actual restore works.
+- Lessons: validate local API compatibility before treating cloud security controls as implemented.

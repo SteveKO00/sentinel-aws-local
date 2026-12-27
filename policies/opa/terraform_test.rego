@@ -56,3 +56,23 @@ test_queue_encryption_enabled if {
     violations := terraform.deny with input as good
     not "SQS managed encryption must be enabled" in violations
 }
+
+test_versioning_disabled_denied if {
+    bad := {"resource_changes":[{"address":"aws_s3_bucket_versioning.evidence","change":{"after":{"versioning_configuration":[{"status":"Suspended"}]}}}]}
+    violations := terraform.deny with input as bad
+    "S3 evidence versioning must be enabled" in violations
+}
+test_pitr_missing_denied if {
+    bad := {"resource_changes":[{"address":"aws_dynamodb_table.index","change":{"after":{}}}]}
+    violations := terraform.deny with input as bad
+    "DynamoDB point-in-time recovery must be enabled" in violations
+}
+test_recovery_controls_enabled if {
+    good := {"resource_changes":[
+        {"address":"aws_s3_bucket_versioning.evidence","change":{"after":{"versioning_configuration":[{"status":"Enabled"}]}}},
+        {"address":"aws_dynamodb_table.index","change":{"after":{"point_in_time_recovery":[{"enabled":true}]}}}
+    ]}
+    violations := terraform.deny with input as good
+    not "S3 evidence versioning must be enabled" in violations
+    not "DynamoDB point-in-time recovery must be enabled" in violations
+}

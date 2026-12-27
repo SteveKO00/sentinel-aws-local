@@ -147,3 +147,20 @@ def test_queue_encryption_configuration(queue_name):
         QueueUrl=url, AttributeNames=["SqsManagedSseEnabled"]
     )["Attributes"]
     assert attributes.get("SqsManagedSseEnabled") == "true"
+
+
+def test_evidence_versioning_configuration():
+    # API-visible configuration, not proof of durable version history.
+    response = client("s3").get_bucket_versioning(Bucket="sentinel-evidence")
+    assert response.get("Status") == "Enabled"
+
+
+def test_index_pitr_configuration():
+    # The disposable emulator cannot prove actual point-in-time restoration.
+    response = client("dynamodb").describe_continuous_backups(
+        TableName="sentinel-index"
+    )
+    assert (
+        response["ContinuousBackupsDescription"]["PointInTimeRecoveryDescription"]
+        ["PointInTimeRecoveryStatus"] == "ENABLED"
+    )

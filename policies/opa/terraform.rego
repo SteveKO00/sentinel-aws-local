@@ -7,6 +7,7 @@ expected := {
     "aws_sqs_queue.dlq": "aws_sqs_queue",
     "aws_sqs_queue.events": "aws_sqs_queue",
     "aws_s3_bucket.evidence": "aws_s3_bucket",
+    "aws_s3_bucket_versioning.evidence": "aws_s3_bucket_versioning",
     "aws_s3_bucket_public_access_block.evidence": "aws_s3_bucket_public_access_block",
     "aws_dynamodb_table.index": "aws_dynamodb_table",
     "aws_iam_user.api": "aws_iam_user",
@@ -117,4 +118,24 @@ deny contains "SQS managed encryption must be enabled" if {
     some r in changes
     r.address in {"aws_sqs_queue.dlq", "aws_sqs_queue.events"}
     object.get(r.change.after, "sqs_managed_sse_enabled", false) != true
+}
+
+# Require known, explicit versioning and recovery settings in the local plan.
+deny contains "S3 evidence versioning must be enabled" if {
+    some r in changes
+    r.address == "aws_s3_bucket_versioning.evidence"
+    not enabled_versioning(r.change.after)
+}
+enabled_versioning(after) if {
+    count(after.versioning_configuration) == 1
+    after.versioning_configuration[0].status == "Enabled"
+}
+deny contains "DynamoDB point-in-time recovery must be enabled" if {
+    some r in changes
+    r.address == "aws_dynamodb_table.index"
+    not enabled_pitr(r.change.after)
+}
+enabled_pitr(after) if {
+    count(after.point_in_time_recovery) == 1
+    after.point_in_time_recovery[0].enabled == true
 }
