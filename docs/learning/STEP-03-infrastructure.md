@@ -28,3 +28,11 @@ Sources: https://github.com/SteveKO00/sentinel-aws-local/actions/runs/5197920965
 - **Debugging:** run 52050467855 build/provision/start PASS, host TLS connection refused sau 60 giây; ps hiển thị 8080/tcp, không có host binding. Không đổi internal: true thành false; không skip host test.
 - **Verification:** [run 52050467855](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/52050467855) FAIL; E2E và restart SKIPPED. Relay chưa kiểm chứng Docker CI. Docker reference: https://docs.docker.com/reference/cli/docker/network/create/#network-internal-mode---internal.
 - **Lessons learned:** EXPOSE hoặc port trong compose model không chứng minh host có listener. Test trust boundary từ phía client thật.
+
+## Run 52051152556 — Final acceptance
+- Objective: nghiệm thu HTTPS từ host, E2E và persistence.
+- Fundamentals: TLS passthrough chuyển byte mã hóa, không terminate; internal bridge không có default route. In-memory emulator không phải durable storage.
+- Implementation: host relay bind loopback, API giữ private key riêng, test positive/negative TLS, destructive restart trên runtime disposable.
+- Debugging: run 52050467855 host refused do không có published port hiệu lực; relay giải quyết mà giữ internal bridge.
+- Verification: [run 52051152556](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/52051152556) success, source 2e0777d1d50b1434c5ebd5091d2768a7da15eea9, 9 resources, 7 tests passed (37.49s, 1 warning), host TLS/rejection, restart mất S3/DDB/SQS, cleanup PASS. STEP 03 DONE, IAM enforcement chưa chứng minh.
+- Lessons learned: test từ trust boundary thực, không suy luận từ cấu hình. Hỏi: restart local có giữ evidence không? Không; dữ liệu disposable. Production cần durable storage/retention/DR.

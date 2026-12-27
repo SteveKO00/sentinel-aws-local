@@ -59,7 +59,7 @@ Không đánh dấu Done khi chưa đạt lint/format và các kiểm tra còn l
 | R09 | Thiếu Ruff/Bandit/Docker/scan tools; transitive dependencies và image digest chưa khóa | Chạy lint/format, bandit, image build/scan trên máy có tool; fix và ghi kết quả trước Done/release |
 
 ## Next action
-Bước 1 và Bước 2 DONE. Bước 3 đang kiểm chứng; không bắt đầu Bước 4. Không merge main.
+Bước 1–3 DONE; Bước 4 đã được giao, triển khai trên dev. Không merge main.
 
 ## Regression re-verification — 2026-12-26
 - Source/contract snapshot: 866b97f23e92d1829d6cd0c3291ff89be2566ef6; 11/11 local Git blob SHAs matched dev tree.
@@ -147,3 +147,9 @@ Bước 1 và Bước 2 DONE. Bước 3 đang kiểm chứng; không bắt đầ
 - Source ff068cd871460bbc3d5d6c9126e20100bbb8bf24; https://github.com/SteveKO00/sentinel-aws-local/actions/runs/52050467855 completed failure. Build, provisioning and application startup passed. Host TLS test timed out with ConnectionRefusedError; compose ps showed 8080/tcp but no host binding. Integration and restart checks skipped; cleanup passed.
 - Docker docs: internal bridge has no default route; host can directly access container IP (https://docs.docker.com/reference/cli/docker/network/create/#network-internal-mode---internal). Candidate: remove ineffective published-port declaration; local scripts start/stop a bounded non-root host-only TCP relay to the inspected internal bridge IP:8080, bind 127.0.0.1 only. TLS stays end-to-end; no key or JWT handling by relay, no additional application container, no external network or emulator exposure. Host Linux only. Retain explicit host certificate and HTTP rejection tests, real E2E/egress and restart checks. Reverification pending; do not declare Done.
 - Docs learning index and Step 01/02 retrospective included, Step 04 plan labeled not implemented. Notion update blocked by permission control; no disclosure or sync claim.
+
+## Final Step 3 acceptance — 2026-12-27
+- DONE on dev; verified source commit 2e0777d1d50b1434c5ebd5091d2768a7da15eea9, [Actions run 52051152556](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/52051152556), completed success.
+- Signed emulator 1.0.1400, local provider 6.22.0, Terraform init/fmt/validate/apply (9 resources), bootstrap/start, host HTTPS with untrusted certificate and plaintext rejection, E2E and isolation (7 tests passed, 1 pytest cache warning, 37.49s), restart cleared S3/DynamoDB/SQS, cleanup passed. E2E covers duplicate/conflict/DLQ, PENDING recovery, S3 conditional overwrite, IPv4 egress/no default route, read-only mount, API/emulator TLS trust, ingress key separation.
+- Limits: in-memory disposable local state; Linux host-only TLS passthrough, shared namespace, not per-service network segmentation; no proof of IAM enforcement, production durability, or universal egress denial beyond tested IPv4. GPG signer fingerprint pinned; GPG trust warning, Terraform -state deprecation, pytest cache warning and checkout Node20 deprecation recorded for Step 4/release review. Provider 6.22.0 compatibility pin requires security assessment. No real AWS or production deploy. Main untouched by this change.
+- Step 4 authorized, next: full CI/security gates, policy tests, dependency pins, SBOM/report and regression. No claim Step 4 passed.
