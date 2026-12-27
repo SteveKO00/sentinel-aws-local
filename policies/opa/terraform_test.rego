@@ -1,0 +1,33 @@
+package terraform_test
+import rego.v1
+import data.terraform
+
+api := {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["sqs:SendMessage"],"Resource":"arn:aws:sqs:us-east-1:000000000000:sentinel-events"}]}
+worker := {"Version":"2012-10-17","Statement":[
+    {"Effect":"Allow","Action":["sqs:ReceiveMessage","sqs:DeleteMessage","sqs:ChangeMessageVisibility"],"Resource":"arn:aws:sqs:us-east-1:000000000000:sentinel-events"},
+    {"Effect":"Allow","Action":["s3:PutObject","s3:GetObject"],"Resource":"arn:aws:s3:::sentinel-evidence/evidence/v1/*"},
+    {"Effect":"Allow","Action":["dynamodb:GetItem","dynamodb:PutItem","dynamodb:UpdateItem"],"Resource":"arn:aws:dynamodb:us-east-1:000000000000:table/sentinel-index"}
+]}
+baseline := {"policies":{"api":api,"worker":worker}}
+
+test_iam_baseline if {
+    count(terraform.iam_deny with input as baseline) == 0
+}
+test_iam_wildcard_denied if {
+    bad := object.union(api, {"Statement":[{"Effect":"Allow","Action":"sqs:*","Resource":"*"}]})
+    count(terraform.iam_deny with input as {"policies":{"api":bad,"worker":worker}}) > 0
+}
+test_iam_wrong_resource_denied if {
+    bad := object.union(api, {"Statement":[{"Effect":"Allow","Action":"sqs:SendMessage","Resource":"*"}]})
+    count(terraform.iam_deny with input as {"policies":{"api":bad,"worker":worker}}) > 0
+}
+test_missing_policy_denied if {
+    count(terraform.iam_deny with input as {"policies":{"api":api}}) > 0
+}
+test_empty_plan_denied if {
+    count(terraform.deny with input as {}) > 0
+}
+test_public_access_denied if {
+    bad := {"resource_changes":[{"address":"aws_s3_bucket_public_access_block.evidence","change":{"after":{"block_public_acls":false}}}]}
+    "public access block must enable all four flags" in (terraform.deny with input as bad)
+}

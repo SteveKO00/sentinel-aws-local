@@ -1,0 +1,110 @@
+package terraform
+
+import rego.v1
+
+# Fail closed for the deliberately small local resource inventory.
+expected := {
+    "aws_sqs_queue.dlq": "aws_sqs_queue",
+    "aws_sqs_queue.events": "aws_sqs_queue",
+    "aws_s3_bucket.evidence": "aws_s3_bucket",
+    "aws_s3_bucket_public_access_block.evidence": "aws_s3_bucket_public_access_block",
+    "aws_dynamodb_table.index": "aws_dynamodb_table",
+    "aws_iam_user.api": "aws_iam_user",
+    "aws_iam_user.worker": "aws_iam_user",
+    "aws_iam_user_policy.api": "aws_iam_user_policy",
+    "aws_iam_user_policy.worker": "aws_iam_user_policy",
+}
+
+changes := object.get(input, "resource_changes", [])
+
+deny contains "invalid or incomplete Terraform plan" if {
+    object.get(input, "errored", true) != false
+}
+deny contains "invalid or incomplete Terraform plan" if {
+    object.get(input, "complete", false) != true
+}
+deny contains "resource inventory mismatch" if {
+    {r.address | some r in changes} != object.keys(expected)
+}
+deny contains "unexpected resource or operation" if {
+    some r in changes
+    not valid_change(r)
+}
+valid_change(r) if {
+    r.type == expected[r.address]
+    r.mode == "managed"
+    r.change.actions == ["create"]
+    is_object(r.change.after)
+}
+
+public_flags := {"block_public_acls", "block_public_policy", "ignore_public_acls", "restrict_public_buckets"}
+
+deny contains "public access block must enable all four flags" if {
+    some r in changes
+    r.address == "aws_s3_bucket_public_access_block.evidence"
+    some flag in public_flags
+    object.get(r.change.after, flag, false) != true
+}
+deny contains "incorrect evidence bucket" if {
+    some r in changes
+    r.address == "aws_s3_bucket.evidence"
+    r.change.after.bucket != "sentinel-evidence"
+}
+# IAM policy JSON is unknown in a first-create plan because referenced ARNs
+# are computed by the provider. Verify exact configuration expressions too.
+policy_refs := {
+    "aws_iam_user_policy.api": {"aws_sqs_queue.events.arn", "aws_iam_user.api.name"},
+    "aws_iam_user_policy.worker": {"aws_sqs_queue.events.arn", "aws_s3_bucket.evidence.arn", "aws_dynamodb_table.index.arn", "aws_iam_user.worker.name"},
+}
+config_resources := object.get(object.get(object.get(input, "configuration", {}), "root_module", {}), "resources", [])
+deny contains "IAM configuration references missing or unexpected" if {
+    some address, refs in policy_refs
+    not correct_references(address, refs)
+}
+correct_references(address, refs) if {
+    some r in config_resources
+    r.address == address
+    actual := {v | some field in ["policy", "user"]; some v in r.expressions[field].references; endswith(v, ".arn") or endswith(v, ".name")}
+    actual == refs
+}
+
+# Separate, fail-closed check on the actual materialized policy documents
+# read from Terraform state after apply. Never publish the state.
+allowed := {
+    "api": {"sqs:SendMessage"},
+    "worker": {"sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:ChangeMessageVisibility", "s3:PutObject", "s3:GetObject", "dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"},
+}
+resource_for(action) := "arn:aws:sqs:us-east-1:000000000000:sentinel-events" if startswith(action, "sqs:")
+resource_for(action) := "arn:aws:s3:::sentinel-evidence/evidence/v1/*" if startswith(action, "s3:")
+resource_for(action) := "arn:aws:dynamodb:us-east-1:000000000000:table/sentinel-index" if startswith(action, "dynamodb:")
+as_array(x) := x if is_array(x)
+as_array(x) := [x] if is_string(x)
+
+valid_statement(s, role) if {
+    object.keys(s) == {"Effect", "Action", "Resource"}
+    s.Effect == "Allow"
+    actions := as_array(s.Action)
+    count(actions) > 0
+    every a in actions {
+        a in allowed[role]
+        as_array(s.Resource) == [resource_for(a)]
+    }
+}
+valid_policy(p, role) if {
+    object.keys(p) == {"Version", "Statement"}
+    p.Version == "2012-10-17"
+    is_array(p.Statement)
+    every s in p.Statement {
+        valid_statement(s, role)
+    }
+    actual := {a | some s in p.Statement; some a in as_array(s.Action)}
+    actual == allowed[role]
+}
+
+iam_deny contains "missing or unexpected IAM policy" if {
+    object.keys(object.get(input, "policies", {})) != {"api", "worker"}
+}
+iam_deny contains "IAM policy violates exact action/resource allowlist" if {
+    some role in {"api", "worker"}
+    not valid_policy(input.policies[role], role)
+}

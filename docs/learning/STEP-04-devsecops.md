@@ -21,3 +21,10 @@ Chưa có kết quả full CI. Step 01/02 isolated CI đã xanh, nhưng không t
 
 ## 06 Lessons learned
 Bài tập: giải thích vì sao OPA policy trên plan không chứng minh runtime IAM enforcement? Plan là cấu hình dự kiến, enforcement phụ thuộc dịch vụ thật và identity runtime; emulator không chứng minh đầy đủ.
+
+## First implementation candidate — 2026-12-27
+- Objective: kiểm chứng code, secrets, image supply chain, infrastructure intent, E2E trong một gate.
+- Fundamentals: plan có giá trị unknown khi ARN chưa được tạo; cần kiểm tra cấu hình trước apply và policy materialized sau apply, không coi unknown là an toàn.
+- Implementation: workflow devsecops.yml; OPA inventory/public access + IAM exact allowlist; Gitleaks full history; Trivy/SBOM; aggregate gate; threat model.
+- Debugging/Verification: CI pending, chưa tuyên bố pass. Pin đầy đủ dependencies/base image còn thiếu.
+- Lessons: SBOM là inventory, scan là evidence tại thời điểm quét; OPA không chứng minh IAM runtime enforcement.

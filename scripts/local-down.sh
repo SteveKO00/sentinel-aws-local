@@ -8,3 +8,5 @@ rm -f .local/api.env .local/worker.env .local/provision.env .local/ca.pem .local
 rm -f .local/api.crt .local-tls/api.key
 
 rm -f .local/ingress.log
+
+rm -f .local/security.tfplan .local/security-plan.json .local/security-iam.json

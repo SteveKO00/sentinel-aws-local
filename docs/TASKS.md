@@ -31,7 +31,7 @@ Scope: infra/terraform/, scripts/, docker-compose.yml, tests/integration/, hư�
 
 **Acceptance evidence:** [Actions run 52051152556](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/52051152556), verified commit `2e0777d1d50b1434c5ebd5091d2768a7da15eea9`; 9 resources, 7 tests, host TLS/rejection, disposable persistence and cleanup passed. IAM enforcement not proven; see STATE.md and LOCAL_RUNTIME.md.
 
-## Bước 4 — DevSecOps Pipeline (READY — đã được giao)
+## Bước 4 — DevSecOps Pipeline (IN PROGRESS — candidate)
 Scope: .github/workflows/, policies/opa/, tests/security/, tests/e2e/, docs/threat-model.md, STATE.
 - [ ] Actions Ruff/Pytest/Bandit/Gitleaks/Trivy/SBOM/Terraform/OPA.
 - [ ] OPA least privilege, public access; positive/negative tests.

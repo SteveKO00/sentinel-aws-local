@@ -32,7 +32,11 @@ docker compose exec -T aws-emulator cat /home/emulator/.aws/emulator/9297/emulat
 python3 scripts/runtime-env.py
 docker compose run --rm terraform fmt -check -diff
 docker compose run --rm terraform validate
-docker compose run --rm --user "$runtime_user" terraform apply -input=false -auto-approve -state=/runtime/terraform.tfstate
+if test -n "${SENTINEL_OPA:-}"; then
+  sh scripts/policy-apply.sh
+else
+  docker compose run --rm --user "$runtime_user" terraform apply -input=false -auto-approve -state=/runtime/terraform.tfstate
+fi
 docker compose run --rm --user "$runtime_user" bootstrap python /tests/bootstrap.py
 docker compose up -d ingestion-api evidence-worker
 # Docker internal bridges intentionally do not publish ports. Keep egress isolation;
