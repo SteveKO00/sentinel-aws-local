@@ -98,6 +98,12 @@ jobs:
           mkdir -p "$RUNNER_TEMP/evidence"
           docker compose run --rm --user "$(id -u):$(id -g)" integration python /tests/probe_capabilities.py > "$RUNNER_TEMP/evidence/capabilities.json"
           cat "$RUNNER_TEMP/evidence/capabilities.json"
+      - name: Disposable KMS capability experiment (P0)
+        if: ${{ !cancelled() && steps.e2e.outcome == 'success' }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/evidence"
+          docker compose run --rm --user "$(id -u):$(id -g)" integration python /tests/probe_kms.py > "$RUNNER_TEMP/evidence/kms-capabilities.json"
+          cat "$RUNNER_TEMP/evidence/kms-capabilities.json"
       - name: Verify service health checks
         run: |
           for service in aws-emulator ingestion-api evidence-worker; do

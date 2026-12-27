@@ -103,3 +103,7 @@ Bài tập: giải thích vì sao OPA policy trên plan không chứng minh runt
 - Debugging: health checks and independent persistence passed, DS-0026 gone; scan gates still failed. No suppression of direct user findings.
 - Verification: previous OPA 12/12 and E2E 11/11; candidate pending CI. IAM enforcement on real AWS not proven.
 - Lessons: validate least privilege before provisioning as well as after provisioning.
+
+## 27/12/2026 — P0 capability evidence
+
+Run [52122885079](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/52122885079), source `90716f6`: STS identity, KMS ListKeys, S3 GetBucketLogging responded; S3 Control failed at endpoint connection. OPA 18/18 and E2E 11/11 passed, both security scans failed. A successful list API does not establish encryption or IAM enforcement. Next candidate tests CreateKey, Encrypt and Decrypt in disposable local CI, without changing runtime permissions or storing sensitive output. Result pending. Keep all gates and existing architecture.
