@@ -51,11 +51,11 @@ deny contains "incorrect evidence bucket" if {
     r.address == "aws_s3_bucket.evidence"
     r.change.after.bucket != "sentinel-evidence"
 }
-# IAM policy JSON is unknown in a first-create plan because referenced ARNs
-# are computed by the provider. Verify exact configuration expressions too.
+# IAM policy JSON uses known local account, region and resource names.
+# Check references as well as the complete materialized policy before apply.
 policy_refs := {
-    "aws_iam_user_policy.api": {"aws_sqs_queue.events.arn", "aws_iam_user.api.name"},
-    "aws_iam_user_policy.worker": {"aws_sqs_queue.events.arn", "aws_s3_bucket.evidence.arn", "aws_dynamodb_table.index.arn", "aws_iam_user.worker.name"},
+    "aws_iam_user_policy.api": {"aws_sqs_queue.events.name", "aws_iam_user.api.name"},
+    "aws_iam_user_policy.worker": {"aws_sqs_queue.events.name", "aws_s3_bucket.evidence.bucket", "aws_dynamodb_table.index.name", "aws_iam_user.worker.name"},
 }
 config_resources := object.get(object.get(object.get(input, "configuration", {}), "root_module", {}), "resources", [])
 deny contains "IAM configuration references missing or unexpected" if {
@@ -64,6 +64,7 @@ deny contains "IAM configuration references missing or unexpected" if {
 }
 is_iam_reference(v) if endswith(v, ".arn")
 is_iam_reference(v) if endswith(v, ".name")
+is_iam_reference(v) if endswith(v, ".bucket")
 
 correct_references(address, refs) if {
     some r in config_resources
@@ -139,3 +140,16 @@ enabled_pitr(after) if {
     count(after.point_in_time_recovery) == 1
     after.point_in_time_recovery[0].enabled == true
 }
+
+# Require the complete policy and correct user binding before apply.
+deny contains "IAM plan policy or user binding violates allowlist" if {
+    some role in {"api", "worker"}
+    not valid_planned_iam(role)
+}
+valid_planned_iam(role) if {
+    some r in changes
+    r.address == sprintf("aws_iam_user_policy.%s", [role])
+    valid_policy(json.unmarshal(r.change.after.policy), role)
+    r.change.after.user == runtime_user_name[role]
+}
+runtime_user_name := {"api": "sentinel-ingestion", "worker": "sentinel-worker"}

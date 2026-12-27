@@ -76,3 +76,28 @@ test_recovery_controls_enabled if {
     not "S3 evidence versioning must be enabled" in violations
     not "DynamoDB point-in-time recovery must be enabled" in violations
 }
+
+planned_iam := {"resource_changes": [
+    {"address": "aws_iam_user_policy.api", "change": {"after": {"policy": json.marshal(api), "user": "sentinel-ingestion"}}},
+    {"address": "aws_iam_user_policy.worker", "change": {"after": {"policy": json.marshal(worker), "user": "sentinel-worker"}}}
+]}
+test_known_plan_iam_allowed if {
+    violations := terraform.deny with input as planned_iam
+    not "IAM plan policy or user binding violates allowlist" in violations
+}
+test_unknown_plan_iam_denied if {
+    bad := {"resource_changes": [{"address": "aws_iam_user_policy.api", "change": {"after": {"user": "sentinel-ingestion"}}}, planned_iam.resource_changes[1]]}
+    violations := terraform.deny with input as bad
+    "IAM plan policy or user binding violates allowlist" in violations
+}
+test_wrong_plan_user_denied if {
+    bad := {"resource_changes": [{"address": "aws_iam_user_policy.api", "change": {"after": {"policy": json.marshal(api), "user": "sentinel-worker"}}}, planned_iam.resource_changes[1]]}
+    violations := terraform.deny with input as bad
+    "IAM plan policy or user binding violates allowlist" in violations
+}
+test_wildcard_plan_policy_denied if {
+    bad_policy := object.union(api, {"Statement": [{"Effect": "Allow", "Action": "sqs:*", "Resource": "*"}]})
+    bad := {"resource_changes": [{"address": "aws_iam_user_policy.api", "change": {"after": {"policy": json.marshal(bad_policy), "user": "sentinel-ingestion"}}}, planned_iam.resource_changes[1]]}
+    violations := terraform.deny with input as bad
+    "IAM plan policy or user binding violates allowlist" in violations
+}

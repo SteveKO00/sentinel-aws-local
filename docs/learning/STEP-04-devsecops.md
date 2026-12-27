@@ -95,3 +95,11 @@ Bài tập: giải thích vì sao OPA policy trên plan không chứng minh runt
 - Debugging: previous OPA 12/12, E2E 11/11, 10 resources PASS; image/FS FAIL skipped persistence. Keep scanner exit codes and aggregate gate unchanged.
 - Verification: candidate pending; worker TLS probe does not establish successful polling; emulator listener does not prove authenticated API; no physical durability claim.
 - Lessons: collect independent evidence without masking security failures.
+
+## Run 52091453338 — Pre-apply IAM verification
+- Objective: close the known gap where computed ARNs deferred full IAM verification until after apply.
+- Fundamentals: deterministic local account/region and resource names make policy JSON known in a first-create plan; unknown permissions should fail closed.
+- Implementation: known ARN expressions, exact plan policy/user checks, retain materialized state checks, four tests for correct, unknown, wrong user and wildcard policy.
+- Debugging: health checks and independent persistence passed, DS-0026 gone; scan gates still failed. No suppression of direct user findings.
+- Verification: previous OPA 12/12 and E2E 11/11; candidate pending CI. IAM enforcement on real AWS not proven.
+- Lessons: validate least privilege before provisioning as well as after provisioning.
