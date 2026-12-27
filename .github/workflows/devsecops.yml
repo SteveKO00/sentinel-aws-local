@@ -88,12 +88,19 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/evidence"
           for service in ingestion-api evidence-worker aws-emulator terraform integration bootstrap; do
-            image="$(docker compose --profile tools images -q "$service" | head -n 1)"
-            if [ -z "$image" ]; then
-              image="sentinel-local-$service"
+            # Running containers identify the exact image, not a mutable tag.
+            # One-off tools have been removed; resolve their Compose build tags.
+            container="$(docker compose --profile tools ps -q "$service")"
+            if [ -n "$container" ]; then
+              image="$(docker inspect --format '{{.Image}}' "$container")"
+            else
+              image="$(docker image inspect "sentinel-local-$service" --format '{{.Id}}')"
             fi
-            docker image inspect "$image" --format '{{.Id}}' > "$RUNNER_TEMP/evidence/$service.image-id.txt"
-            docker save "$image" -o "$RUNNER_TEMP/image.tar"
+            # Docker inspect returns a canonical sha256: ID. Bare 64-character
+            # IDs from compose images -q are rejected by docker save.
+            [[ "$image" =~ ^sha256:[0-9a-f]{64}$ ]]
+            printf '%s\n' "$image" > "$RUNNER_TEMP/evidence/$service.image-id.txt"
+            docker save -o "$RUNNER_TEMP/image.tar" "$image"
             docker run --rm -v "$RUNNER_TEMP/image.tar:/image.tar:ro" -v "$RUNNER_TEMP/evidence:/out" "$TRIVY_IMAGE" image --input /image.tar --format cyclonedx --output "/out/$service.sbom.json"
             docker run --rm -v "$RUNNER_TEMP/image.tar:/image.tar:ro" -v "$RUNNER_TEMP/evidence:/out" "$TRIVY_IMAGE" image --input /image.tar --scanners vuln --severity HIGH,CRITICAL --format json --output "/out/$service.scan.json" --exit-code 1
             rm -f "$RUNNER_TEMP/image.tar"

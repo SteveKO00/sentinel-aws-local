@@ -44,3 +44,11 @@ Bài tập: giải thích vì sao OPA policy trên plan không chứng minh runt
 - Debugging: OPA 6/6 PASS, Terraform validate PASS; plan failed opening default terraform.tfstate with permission denied.
 - Verification: E2E/scans/SBOM skipped; new CI required. No chmod 777, root execution or -lock=false.
 - Lessons: trace where a tool stores state, not only where its output file is written. A plan file and a state file are different artifacts.
+
+## Run 52061418052 — Docker image identity
+- Objective: scan the actual image used in E2E, not an unrelated tag.
+- Fundamentals: image IDs are content-addressed sha256 identifiers, tags are mutable names. Docker Compose can print an unprefixed 64-digit ID.
+- Implementation: inspect active container .Image, resolve tool image tag to .Id, validate canonical sha256 ID, save image by ID and record ID alongside SBOM/scan.
+- Debugging: Docker rejected the raw hex ID before Trivy started. This is a tooling failure, not a vulnerability finding.
+- Verification: OPA 6/6, plan/apply 9 resources, TLS and E2E 7/7 (37.42s) PASS; scan failed, downstream checks skipped. Regression run 52061418133 PASS. Fix pending CI.
+- Lessons: trace the immutable identity of the artifact tested and scanned. Never equate scanner startup failure with zero CVEs.
