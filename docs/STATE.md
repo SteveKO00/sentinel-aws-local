@@ -161,3 +161,7 @@ Bước 1–3 DONE; Bước 4 đã được giao, triển khai trên dev. Không
 ## Step 4 remediation — run 52053476300
 - Both quality jobs passed (Ruff, Pytest, Bandit); full-history Gitleaks passed. OPA installation checksum passed, but policy loading failed on two syntax errors: infix `or` in a comprehension and `with` inside a function argument. Terraform plan, full E2E, scans and SBOM skipped; aggregate gate failed. Independent Step 3 regression run 52053476166 passed.
 - Replace infix disjunction with two incremental helper rules; evaluate policy with input override before counting or checking membership. Preserve exact permission allowlists, all deny conditions and all positive/negative assertions. Reverification pending. No gate waiver.
+
+## Step 4 remediation — run 52055653770
+- Both quality jobs, Gitleaks and OPA 6/6 positive/negative tests passed; Terraform fmt/validate passed. Terraform plan failed acquiring the state lock: open terraform.tfstate: permission denied. E2E, image/FS scans, SBOM skipped; aggregate gate failed.
+- Plan used the default state path in the root-owned image workdir, unlike the previously verified apply command using /runtime/terraform.tfstate. Explicitly use the same private, host-UID-owned state path for plan and apply. Keep state locking, saved plan, policy gate and restrictive permissions. Reverification pending. No gate waiver.

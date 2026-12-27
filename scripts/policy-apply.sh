@@ -4,7 +4,7 @@ set -eu
 umask 077
 test -x "${SENTINEL_OPA:?OPA binary required}"
 runtime_user="$(id -u):$(id -g)"
-docker compose run --rm --user "$runtime_user" terraform plan -input=false -out=/runtime/security.tfplan
+docker compose run --rm --user "$runtime_user" terraform plan -input=false -state=/runtime/terraform.tfstate -out=/runtime/security.tfplan
 docker compose run --rm --user "$runtime_user" terraform show -json /runtime/security.tfplan > .local/security-plan.json
 "$SENTINEL_OPA" eval --fail-defined --format discard --data policies/opa/terraform.rego --input .local/security-plan.json 'data.terraform.deny[_]'
 docker compose run --rm --user "$runtime_user" terraform apply -input=false -state=/runtime/terraform.tfstate /runtime/security.tfplan

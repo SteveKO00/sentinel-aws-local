@@ -36,3 +36,11 @@ Bài tập: giải thích vì sao OPA policy trên plan không chứng minh runt
 - Debugging: parse errors at terraform.rego:67 and terraform_test.rego:14; no actual policy verdict was reached.
 - Verification: quality and Gitleaks passed; OPA failed, downstream checks skipped; regression run 52053476166 passed. Fix pending CI.
 - Lessons: syntax failure is not evidence of denied infrastructure; keep fail-closed behavior and rerun all checks.
+
+## Run 52055653770 — Plan state lock
+- Objective: run policy checks against the actual saved plan before applying it.
+- Fundamentals: plan and apply must use the same backend/state; lock prevents concurrent changes. A bind mount can be writable even when the image workdir is not.
+- Implementation: explicitly pass -state=/runtime/terraform.tfstate to plan, matching apply.
+- Debugging: OPA 6/6 PASS, Terraform validate PASS; plan failed opening default terraform.tfstate with permission denied.
+- Verification: E2E/scans/SBOM skipped; new CI required. No chmod 777, root execution or -lock=false.
+- Lessons: trace where a tool stores state, not only where its output file is written. A plan file and a state file are different artifacts.
