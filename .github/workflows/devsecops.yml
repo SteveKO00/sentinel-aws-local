@@ -89,7 +89,26 @@ jobs:
       - name: Host TLS
         run: python3 scripts/check-ingress.py
       - name: E2E and isolation
+        id: e2e
         run: docker compose run --rm --user "$(id -u):$(id -g)" integration python -m pytest -q /tests/test_local.py
+      - name: Verify service health checks
+        run: |
+          for service in aws-emulator ingestion-api evidence-worker; do
+            container="$(docker compose ps -q "$service")"
+            test -n "$container"
+            for attempt in $(seq 1 24); do
+              status="$(docker inspect --format '{{.State.Health.Status}}' "$container")"
+              if [ "$status" = healthy ]; then break; fi
+              sleep 5
+            done
+            test "$status" = healthy
+          done
+      - name: Verify tool health commands
+        run: |
+          docker run --rm --network none --entrypoint sh sentinel-local-terraform -c 'terraform version >/dev/null && terraform validate -no-color >/dev/null'
+          for service in integration bootstrap; do
+            docker run --rm --network none --entrypoint python "sentinel-local-$service" -c "import boto3, jwt, pytest, pathlib; assert pathlib.Path('/tests/test_local.py').is_file(); assert pathlib.Path('/tests/bootstrap.py').is_file()"
+          done
       - name: Scan exact runtime images and produce SBOM
         run: |
           mkdir -p "$RUNNER_TEMP/evidence"
@@ -124,6 +143,7 @@ jobs:
           git archive HEAD | tar -xf - -C "$RUNNER_TEMP/source"
           docker run --rm -v "$RUNNER_TEMP/source:/src:ro" "$TRIVY_IMAGE" fs --scanners vuln,misconfig,secret --exit-code 1 /src
       - name: Verify disposable persistence
+        if: ${{ !cancelled() && steps.e2e.outcome == 'success' }}
         run: sh scripts/check-persistence.sh
       - name: Cleanup
         if: always()

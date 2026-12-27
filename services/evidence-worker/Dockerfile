@@ -14,3 +14,4 @@ COPY --from=build /opt/venv /opt/venv
 WORKDIR /app
 USER 10001:10001
 CMD ["python", "-m", "evidence_worker"]
+HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=3 CMD ["python", "-c", "import pathlib, socket, ssl; args=pathlib.Path('/proc/1/cmdline').read_bytes().split(bytes([0])); assert b'evidence_worker' in args; ctx=ssl.create_default_context(cafile='/runtime/ca.pem'); s=socket.create_connection(('127.0.0.1',9297),timeout=3); ctx.wrap_socket(s,server_hostname='127.0.0.1').close()"]

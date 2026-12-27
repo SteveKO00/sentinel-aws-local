@@ -87,3 +87,11 @@ Bài tập: giải thích vì sao OPA policy trên plan không chứng minh runt
 - Debugging: previous packaging remediation left only Terraform HIGH/CRITICAL findings according to automation artifact analysis; FS remains failing.
 - Verification: previous regression PASS, OPA 9/9, E2E 9/9; candidate pending. No claim actual restore works.
 - Lessons: validate local API compatibility before treating cloud security controls as implemented.
+
+## Run 52086100826 — Health checks and independent evidence
+- Objective: remove missing HEALTHCHECK findings and retain persistence evidence when scans fail.
+- Fundamentals: liveness is distinct from readiness and business correctness; one-shot tools need capability checks rather than daemon probes.
+- Implementation: five Dockerfile probes, CI service health polling and isolated tool checks, persistence conditional on E2E success and no cancellation.
+- Debugging: previous OPA 12/12, E2E 11/11, 10 resources PASS; image/FS FAIL skipped persistence. Keep scanner exit codes and aggregate gate unchanged.
+- Verification: candidate pending; worker TLS probe does not establish successful polling; emulator listener does not prove authenticated API; no physical durability claim.
+- Lessons: collect independent evidence without masking security failures.

@@ -6,3 +6,4 @@ USER 10001:10001
 ENV HOME=/home/emulator EMULATOR_TELEMETRY=off
 ENTRYPOINT ["aws-emulator"]
 CMD ["--bind","127.0.0.1","--port","9297","--auth","on","--telemetry","off"]
+HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=3 CMD test -s /home/emulator/.aws/emulator/9297/emulator_credentials && test -s /home/emulator/.aws/emulator/9297/ca.pem && timeout 3 bash -c 'exec 3<>/dev/tcp/127.0.0.1/9297'

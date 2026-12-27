@@ -16,3 +16,4 @@ WORKDIR /app
 USER 10001:10001
 EXPOSE 8080
 CMD ["uvicorn", "ingestion_api.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8080", "--no-access-log", "--workers", "1"]
+HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=3 CMD ["python", "-c", "import ssl, urllib.request; ctx=ssl.create_default_context(cafile='/runtime/api.crt'); opener=urllib.request.build_opener(urllib.request.ProxyHandler({}), urllib.request.HTTPSHandler(context=ctx)); r=opener.open('https://127.0.0.1:8080/openapi.json', timeout=3); raise SystemExit(0 if r.status == 200 else 1)"]

@@ -12,3 +12,5 @@ COPY --from=build /opt/venv /opt/venv
 COPY tests/integration /tests
 WORKDIR /tests
 USER 10001:10001
+# One-shot tools: verify installed imports and test source availability.
+HEALTHCHECK --interval=30s --timeout=10s --retries=3 CMD ["python", "-c", "import boto3, jwt, pytest, pathlib; assert pathlib.Path('/tests/test_local.py').is_file(); assert pathlib.Path('/tests/bootstrap.py').is_file()"]
