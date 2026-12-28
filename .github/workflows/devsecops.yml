@@ -173,6 +173,15 @@ jobs:
           mkdir -p "$RUNNER_TEMP/source"
           git archive HEAD | tar -xf - -C "$RUNNER_TEMP/source"
           docker run --rm -v "$RUNNER_TEMP/source:/src:ro" "$TRIVY_IMAGE" fs --scanners vuln,misconfig,secret --exit-code 1 /src
+      - name: Disposable index KMS A/B diagnostic
+        if: ${{ !cancelled() && steps.e2e.outcome == 'success' }}
+        env:
+          SENTINEL_DISPOSABLE_CI: "1"
+        run: |
+          mkdir -p "$RUNNER_TEMP/evidence"
+          docker compose stop evidence-worker ingestion-api
+          docker compose run --rm --user "$(id -u):$(id -g)" -e SENTINEL_DISPOSABLE_CI integration python /tests/probe_index_kms_ab.py > "$RUNNER_TEMP/evidence/index-kms-ab.json"
+          cat "$RUNNER_TEMP/evidence/index-kms-ab.json"
       - name: Verify disposable persistence
         if: ${{ !cancelled() && steps.e2e.outcome == 'success' }}
         run: sh scripts/check-persistence.sh
