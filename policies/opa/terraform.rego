@@ -8,7 +8,6 @@ expected := {
     "aws_sqs_queue.events": "aws_sqs_queue",
     "aws_s3_bucket.evidence": "aws_s3_bucket",
     "aws_kms_key.evidence": "aws_kms_key",
-    "aws_kms_key.index": "aws_kms_key",
     "aws_s3_bucket_server_side_encryption_configuration.evidence": "aws_s3_bucket_server_side_encryption_configuration",
     "aws_s3_bucket_versioning.evidence": "aws_s3_bucket_versioning",
     "aws_s3_bucket_public_access_block.evidence": "aws_s3_bucket_public_access_block",
@@ -41,7 +40,7 @@ deny contains "unexpected resource or operation" if {
 valid_change(r) if {
     r.type == expected[r.address]
     r.mode == "managed"
-    not r.address in {"aws_kms_key.evidence", "aws_kms_key.index"}
+    r.address != "aws_kms_key.evidence"
     r.change.actions == ["create"]
     is_object(r.change.after)
 }
@@ -194,14 +193,13 @@ valid_change(r) if {
 }
 valid_key_phase if {
     input.errored == false
-    count(changes) == 2
-    {r.address | some r in changes} == {"aws_kms_key.evidence", "aws_kms_key.index"}
-    every r in changes {
-        r.type == "aws_kms_key"
-        r.mode == "managed"
-        r.change.actions == ["create"]
-        valid_key_for_address(r.address, r.change.after)
-    }
+    count(changes) == 1
+    r := changes[0]
+    r.address == "aws_kms_key.evidence"
+    r.type == "aws_kms_key"
+    r.mode == "managed"
+    r.change.actions == ["create"]
+    valid_key_config(r.change.after)
 }
 key_deny contains "invalid isolated KMS key plan" if not valid_key_phase
 valid_statement_for_key(s, role, key_arn) if valid_statement(s, role)
@@ -241,51 +239,3 @@ valid_key_state if {
     input.encryption.bucket == "sentinel-evidence"
     valid_encryption(input.encryption, input.key_arn)
 }
-
-valid_key_for_address(address, after) if {
-    address == "aws_kms_key.evidence"
-    valid_key_config(after)
-}
-valid_key_for_address(address, after) if {
-    address == "aws_kms_key.index"
-    valid_index_key(after)
-}
-valid_index_key(after) if {
-    after.description == "Sentinel index encryption"
-    after.enable_key_rotation == true
-    json.unmarshal(after.policy) == key_policy
-}
-valid_change(r) if {
-    r.address == "aws_kms_key.index"
-    r.type == "aws_kms_key"
-    r.mode == "managed"
-    r.change.actions == ["no-op"]
-    valid_index_key(r.change.after)
-    valid_key_arn(r.change.after.arn)
-}
-index_changes := [r | some r in changes; r.address == "aws_kms_key.index"]
-planned_index_arn := index_changes[0].change.after.arn if {
-    count(index_changes) == 1
-    valid_key_arn(index_changes[0].change.after.arn)
-}
-valid_index_encryption(after, arn, evidence_arn) if {
-    valid_key_arn(arn)
-    valid_key_arn(evidence_arn)
-    arn != evidence_arn
-    after.name == "sentinel-index"
-    count(after.server_side_encryption) == 1
-    after.server_side_encryption[0].enabled == true
-    after.server_side_encryption[0].kms_key_arn == arn
-    enabled_pitr(after)
-}
-valid_planned_index if {
-    some r in changes
-    r.address == "aws_dynamodb_table.index"
-    valid_index_encryption(r.change.after, planned_index_arn, planned_key_arn)
-}
-deny contains "DynamoDB dedicated KMS or PITR invalid" if not valid_planned_index
-valid_index_state if {
-    valid_index_key(input.index_key)
-    valid_index_encryption(input.index_table, input.index_key.arn, input.key_arn)
-}
-iam_deny contains "DynamoDB dedicated KMS state invalid" if not valid_index_state

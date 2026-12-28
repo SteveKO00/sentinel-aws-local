@@ -116,6 +116,12 @@ jobs:
           mkdir -p "$RUNNER_TEMP/evidence"
           docker compose run --rm --user "$(id -u):$(id -g)" integration python /tests/probe_dynamodb_kms.py > "$RUNNER_TEMP/evidence/dynamodb-kms-capabilities.json"
           cat "$RUNNER_TEMP/evidence/dynamodb-kms-capabilities.json"
+      - name: Worker index baseline diagnostic
+        if: ${{ !cancelled() && steps.e2e.outcome == 'success' }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/evidence"
+          docker compose run --rm --user "$(id -u):$(id -g)" integration python /tests/probe_worker_index.py > "$RUNNER_TEMP/evidence/worker-index.json"
+          cat "$RUNNER_TEMP/evidence/worker-index.json"
       - name: Verify service health checks
         run: |
           for service in aws-emulator ingestion-api evidence-worker; do

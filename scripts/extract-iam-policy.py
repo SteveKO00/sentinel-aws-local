@@ -8,23 +8,10 @@ users = {"api": "sentinel-ingestion", "worker": "sentinel-worker"}
 policies = {}
 memberships = set()
 key = None
-index_key = None
-index_table = None
 encryption = None
 for resource in state["resources"]:
     kind = resource["type"]
     if resource["mode"] != "managed":
-        continue
-    if kind == "aws_dynamodb_table":
-        if resource["name"] != "index" or len(resource["instances"]) != 1 or index_table is not None:
-            raise ValueError("Unexpected index table")
-        attrs = resource["instances"][0]["attributes"]
-        index_table = {name: attrs[name] for name in ("name", "server_side_encryption", "point_in_time_recovery")}
-    if kind == "aws_kms_key" and resource["name"] == "index":
-        if len(resource["instances"]) != 1 or index_key is not None:
-            raise ValueError("Unexpected index key")
-        attrs = resource["instances"][0]["attributes"]
-        index_key = {name: attrs[name] for name in ("arn", "description", "enable_key_rotation", "policy")}
         continue
     if kind in {"aws_kms_key", "aws_s3_bucket_server_side_encryption_configuration"}:
         if resource["name"] != "evidence" or len(resource["instances"]) != 1:
@@ -59,6 +46,6 @@ for resource in state["resources"]:
         policies[role] = json.loads(attrs["policy"])
 if memberships != users.keys() or policies.keys() != users.keys():
     raise ValueError("Incomplete IAM bindings")
-if key is None or encryption is None or index_key is None or index_table is None:
+if key is None or encryption is None:
     raise ValueError("Missing encryption state")
-json.dump({"policies": policies, "key_arn": key["arn"], "key": key, "encryption": encryption, "index_key": index_key, "index_table": index_table}, sys.stdout)
+json.dump({"policies": policies, "key_arn": key["arn"], "key": key, "encryption": encryption}, sys.stdout)
