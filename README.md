@@ -4,7 +4,7 @@
 
 Hệ thống nhận sự kiện thực thi giao dịch, lưu bản ghi gốc để đối soát và lập chỉ mục theo nguồn và mã sự kiện. Dự án dùng dữ liệu mô phỏng, không đặt lệnh hay kết nối sàn.
 
-**Nhánh phát triển `dev` · 28/12/2026** — Bước 1–3 đã đạt. Bước 4 còn vướng hai bước quét bảo mật. [ADR-001](docs/ARCHITECTURE.md) giữ nguyên kiến trúc nghiệp vụ. [ADR-002](docs/adr/ADR-002.md) đã được duyệt để triển khai từng phần.
+**Nhánh phát triển `dev` · 28/12/2026** — Bước 1–3 đã đạt. Bước 4 còn hai finding IAM MFA trong FS gate và các thử nghiệm chưa hoàn tất. [ADR-001](docs/ARCHITECTURE.md) giữ nguyên kiến trúc nghiệp vụ. [ADR-002](docs/adr/ADR-002.md) đã được duyệt để triển khai từng phần.
 
 [Chạy local](docs/LOCAL_RUNTIME.md) · [Tiến độ và CI](docs/STATE.md) · [Lộ trình](docs/TASKS.md) · [Hướng dẫn cho agent](AGENTS.md)
 
@@ -20,6 +20,7 @@ flowchart TD
     Q -->|"Vượt giới hạn nhận lại"| L["SQS · sentinel-dlq"]
     W -->|"Lưu nội dung chuẩn hóa"| S["S3 · sentinel-evidence · SSE-KMS"]
     S --- K["KMS · evidence key"]
+    S -.->|"Access logging configured · delivery chưa xác minh"| SL["S3 · sentinel-access-logs · SSE-S3"]
     W -->|"Ghi trạng thái và SHA-256"| D["DynamoDB · sentinel-index · SSE-KMS"]
     D --- DK["KMS · index key"]
 ```
@@ -76,7 +77,7 @@ flowchart TD
 |---|---|---|
 | Danh tính | Bootstrap tạo access key local | Thử STS, kiểm tra hết hạn và cấp lại phiên |
 | Bảo vệ dữ liệu | S3 Versioning, SSE-KMS (CI verified), DynamoDB PITR + SSE-KMS (CI verified) | Kiểm chứng phục hồi |
-| Audit | Hash và chỉ mục sự kiện | Thử S3 Access Logging, dự kiến CloudTrail và CloudWatch cho production |
+| Audit | Hash, chỉ mục, S3 Access Logging cấu hình đã kiểm chứng CI | Kiểm chứng log delivery; CloudTrail và CloudWatch cho production |
 | Vận hành | Health check, retry, DLQ, kiểm thử phục hồi | Đo backlog, độ trễ, lỗi, thử replay và đối soát |
 | Lưu giữ | Dữ liệu local dùng một lần | Đánh giá S3 Object Lock và khôi phục trên production khi được duyệt riêng |
 
@@ -94,7 +95,7 @@ flowchart TD
     V --> R
 ```
 
-[Run 52233987425](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/52233987425) trên `8fa3f13` đạt 36/36 OPA, 17 tài nguyên và 12/12 E2E; AWS-0132 và AWS-0025 không còn được báo. Hai binary Terraform đã đạt 0 HIGH/CRITICAL riêng lẻ trong [run 52256196808](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/52256196808). [Run 52261345460](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/52261345460) xác nhận image rebuild kết hợp và đủ sáu image đạt 0 HIGH/CRITICAL, 36 OPA và 12 E2E. Local mặc định vẫn dùng baseline; CI dùng Compose override đã kiểm chứng. FS gate còn AWS-0089 và hai AWS-0123. S3 Access Logging configuration probe PASS trong run 52266322101; delivery chưa xác minh. Candidate Terraform thêm bucket log riêng SSE-S3 và policy scoped, đang chờ CI; chưa nghiệm thu. Xem [nhật ký bằng chứng](docs/STATE.md) để lấy kết quả mới hơn. Chỉ mở PR vào `main` sau khi đạt tiêu chí MVP và có phê duyệt.
+[Run 52233987425](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/52233987425) trên `8fa3f13` đạt 36/36 OPA, 17 tài nguyên và 12/12 E2E; AWS-0132 và AWS-0025 không còn được báo. Hai binary Terraform đã đạt 0 HIGH/CRITICAL riêng lẻ trong [run 52256196808](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/52256196808). [Run 52261345460](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/52261345460) xác nhận image rebuild kết hợp và đủ sáu image đạt 0 HIGH/CRITICAL, 36 OPA và 12 E2E. Local mặc định vẫn dùng baseline; CI dùng Compose override đã kiểm chứng. [Run 52310811160](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/52310811160) xác nhận 54 OPA, 23 resources, 12 E2E, logging runtime 6/6, 0 HIGH/CRITICAL trên sáu image và AWS-0089 không còn. Bucket log riêng SSE-S3, versioning, public block và scoped policy đã kiểm chứng cấu hình; actual delivery chưa quan sát trong 30 giây. FS gate còn hai AWS-0123. Xem [nhật ký bằng chứng](docs/STATE.md) để lấy kết quả mới hơn. Chỉ mở PR vào `main` sau khi đạt tiêu chí MVP và có phê duyệt.
 
 ## 5. Tiếp tục ở phiên mới
 
