@@ -342,9 +342,9 @@ valid_logging(m) if {
     count(enc.rule) == 1
     enc.rule[0].bucket_key_enabled == false
     count(enc.rule[0].apply_server_side_encryption_by_default) == 1
-    default := enc.rule[0].apply_server_side_encryption_by_default[0]
-    default.sse_algorithm == "AES256"
-    object.get(default, "kms_master_key_id", "") in {"", null}
+    encryption_default := enc.rule[0].apply_server_side_encryption_by_default[0]
+    encryption_default.sse_algorithm == "AES256"
+    object.get(encryption_default, "kms_master_key_id", "") in {"", null}
     versioning := m["aws_s3_bucket_versioning.access_logs"]
     versioning.bucket == "sentinel-access-logs"
     enabled_versioning(versioning)
