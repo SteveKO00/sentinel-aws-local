@@ -21,9 +21,11 @@ jobs:
           - component: core
             repository: hashicorp/terraform
             revision: ae1d170d0a48b0b5f70666c43d6d190c9ca49b55
+            tag: v1.17.3
           - component: provider
             repository: hashicorp/terraform-provider-aws
             revision: 4ffb84dcf85055333c1875a998300659d760730c
+            tag: v6.22.0
     env:
       COMPONENT: ${{ matrix.component }}
       TRIVY_IMAGE: aquasec/trivy@sha256:bcc376de8d77cfe086a917230e818dc9f8528e3c852f7b1aff648949b6258d1c
@@ -37,6 +39,15 @@ jobs:
           ref: ${{ matrix.revision }}
           path: .candidate-source
           persist-credentials: false
+      - name: Fetch and verify exact upstream release tag
+        env:
+          RELEASE_TAG: ${{ matrix.tag }}
+          UPSTREAM_REVISION: ${{ matrix.revision }}
+        working-directory: .candidate-source
+        run: |
+          git fetch --depth=1 origin "refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
+          test "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")" = "$UPSTREAM_REVISION"
+          test "$(git rev-parse HEAD)" = "$UPSTREAM_REVISION"
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
         with:
           go-version: '1.27.5'
@@ -48,19 +59,26 @@ jobs:
       - name: Prepare isolated candidate Dockerfile
         run: |
           cd infra/terraform/environments/local
-          # Only this ephemeral checkout is modified. Do not promote a candidate.
-          sed -i '/^USER 10001:10001/,$d' Dockerfile
+          out="$RUNNER_TEMP/candidate-evidence"
+          expected="$(cut -d ' ' -f 1 "$out/binary.sha256")"
+          [[ "$expected" =~ ^[0-9a-f]{64}$ ]]
+          # Replace before init, never install the stock provider in a prior layer.
+          sed -i '/^RUN terraform init -backend=false -input=false$/,$d' Dockerfile
           if [ "$COMPONENT" = core ]; then
-            cp "$RUNNER_TEMP/candidate-evidence/terraform" candidate-terraform
+            cp "$out/terraform" candidate-terraform
             printf '%s\n' 'COPY candidate-terraform /bin/terraform' >> Dockerfile
+            printf 'RUN echo "%s  /bin/terraform" | sha256sum -c -\n' "$expected" >> Dockerfile
+            printf '%s\n' 'RUN terraform init -backend=false -input=false' >> Dockerfile
           else
-            cp "$RUNNER_TEMP/candidate-evidence/terraform-provider-aws_v6.22.0" candidate-provider
+            cp "$out/terraform-provider-aws_v6.22.0" candidate-provider
             cat >> Dockerfile <<'EOF'
           COPY candidate-provider /candidate-mirror/registry.terraform.io/hashicorp/aws/6.22.0/linux_amd64/terraform-provider-aws_v6.22.0
-          RUN rm -rf .terraform .terraform.lock.hcl && terraform init -backend=false -input=false -plugin-dir=/candidate-mirror
+          RUN terraform init -backend=false -input=false -plugin-dir=/candidate-mirror
           EOF
+            printf 'RUN set -eu; set -- /infra/.terraform/providers/registry.terraform.io/hashicorp/aws/6.22.0/linux_amd64/terraform-provider-aws*; test "$#" = 1; test -f "$1"; echo "%s  $1" | sha256sum -c -; test "$(find /infra /candidate-mirror -type f -name "terraform-provider-aws*" | wc -l)" -eq 1\n' "$expected" >> Dockerfile
           fi
           printf '%s\n' 'USER 10001:10001' 'HEALTHCHECK --interval=30s --timeout=10s --retries=3 CMD terraform version >/dev/null && terraform validate -no-color >/dev/null' >> Dockerfile
+          cp Dockerfile "$out/candidate-Dockerfile.txt"
       - name: Install verified OPA
         run: |
           curl -fsSL https://github.com/open-policy-agent/opa/releases/download/v1.23.3/opa_linux_amd64_static -o "$RUNNER_TEMP/opa"
@@ -72,6 +90,25 @@ jobs:
       - name: Provision with candidate (fmt, validate, plan and apply)
         id: provision
         run: sh scripts/local-up.sh
+      - name: Verify candidate executable identity in built image
+        run: |
+          out="$RUNNER_TEMP/candidate-evidence"
+          expected="$(cut -d ' ' -f 1 "$out/binary.sha256")"
+          docker run --rm --network none --entrypoint sh sentinel-local-terraform -ec '
+            if [ "$1" = core ]; then
+              executable=/bin/terraform
+              test "$(command -v terraform)" = "$executable"
+            else
+              set -- "$1" "$2" /infra/.terraform/providers/registry.terraform.io/hashicorp/aws/6.22.0/linux_amd64/terraform-provider-aws*
+              test "$#" = 3
+              executable="$3"
+              test "$(find /infra /candidate-mirror -type f -name "terraform-provider-aws*" | wc -l)" -eq 1
+            fi
+            test -x "$executable"
+            actual="$(sha256sum "$executable" | cut -d " " -f 1)"
+            test "$actual" = "$2"
+            printf "%s  %s\n" "$actual" "$executable"
+          ' sh "$COMPONENT" "$expected" | tee "$out/runtime-binary.sha256.txt"
       - name: Verify TLS, E2E and isolation
         run: |
           python3 scripts/check-ingress.py

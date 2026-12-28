@@ -16,12 +16,16 @@ go version > "$output_dir/toolchain.txt"
 case "$candidate" in
   core)
     test "$(git rev-parse HEAD)" = ae1d170d0a48b0b5f70666c43d6d190c9ca49b55
+    test "$(git rev-parse refs/tags/v1.17.3^{commit})" = "$(git rev-parse HEAD)"
+    printf "%s\n" v1.17.3 > "$output_dir/upstream-tag.txt"
     go get golang.org/x/net@v0.64.0 golang.org/x/crypto@v0.60.0 golang.org/x/text@v0.44.0
     binary=terraform
     ldflags="-X github.com/hashicorp/terraform/version.dev=no"
     ;;
   provider)
     test "$(git rev-parse HEAD)" = 4ffb84dcf85055333c1875a998300659d760730c
+    test "$(git rev-parse refs/tags/v6.22.0^{commit})" = "$(git rev-parse HEAD)"
+    printf "%s\n" v6.22.0 > "$output_dir/upstream-tag.txt"
     go get golang.org/x/net@v0.64.0 golang.org/x/crypto@v0.60.0 golang.org/x/mod@v0.42.0 golang.org/x/text@v0.44.0 google.golang.org/grpc@v1.83.2 go.opentelemetry.io/otel@v1.44.0
     binary=terraform-provider-aws_v6.22.0
     ldflags="-X github.com/hashicorp/terraform-provider-aws/version.ProviderVersion=6.22.0"
