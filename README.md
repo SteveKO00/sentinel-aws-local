@@ -4,7 +4,7 @@
 
 Hệ thống nhận sự kiện thực thi giao dịch, lưu bản ghi gốc để đối soát và lập chỉ mục theo nguồn và mã sự kiện. Dự án dùng dữ liệu mô phỏng, không đặt lệnh hay kết nối sàn.
 
-**Nhánh phát triển `dev` · 27/12/2026** — Bước 1–3 đã đạt. Bước 4 còn vướng hai bước quét bảo mật. [ADR-001](docs/ARCHITECTURE.md) giữ nguyên kiến trúc nghiệp vụ. [ADR-002](docs/adr/ADR-002.md) đã được duyệt để triển khai từng phần.
+**Nhánh phát triển `dev` · 28/12/2026** — Bước 1–3 đã đạt. Bước 4 còn vướng hai bước quét bảo mật. [ADR-001](docs/ARCHITECTURE.md) giữ nguyên kiến trúc nghiệp vụ. [ADR-002](docs/adr/ADR-002.md) đã được duyệt để triển khai từng phần.
 
 [Chạy local](docs/LOCAL_RUNTIME.md) · [Tiến độ và CI](docs/STATE.md) · [Lộ trình](docs/TASKS.md) · [Hướng dẫn cho agent](AGENTS.md)
 
@@ -18,11 +18,12 @@ flowchart TD
     A -->|"Gửi sự kiện hợp lệ"| Q["SQS · sentinel-events"]
     Q -->|"Worker đọc message"| W["Evidence Worker"]
     Q -->|"Vượt giới hạn nhận lại"| L["SQS · sentinel-dlq"]
-    W -->|"Lưu nội dung chuẩn hóa"| S["S3 · sentinel-evidence"]
+    W -->|"Lưu nội dung chuẩn hóa"| S["S3 · sentinel-evidence · SSE-KMS"]
+    S --- K["KMS · evidence key"]
     W -->|"Ghi trạng thái và SHA-256"| D["DynamoDB · sentinel-index"]
 ```
 
-**HTTP 202 nghĩa là SQS đã nhận sự kiện.** Để biết bản ghi đã lưu xong, kiểm tra trạng thái `COMPLETED` trong DynamoDB. API chỉ gửi SQS. Worker có quyền đọc hàng đợi, ghi và đọc evidence cùng chỉ mục. Mỗi ứng dụng đang dùng một IAM user và group riêng trong emulator.
+**HTTP 202 nghĩa là SQS đã nhận sự kiện.** Để biết bản ghi đã lưu xong, kiểm tra trạng thái `COMPLETED` trong DynamoDB. API chỉ gửi SQS. Worker có quyền đọc hàng đợi, ghi và đọc evidence cùng chỉ mục; quyền KMS GenerateDataKey/Decrypt được giới hạn theo key, S3 và prefix evidence. Mỗi ứng dụng đang dùng một IAM user và group riêng trong emulator.
 
 ## 2. Vòng đời một sự kiện
 
@@ -73,7 +74,7 @@ flowchart TD
 | Hạng mục | Đang có trên dev | Hướng đã duyệt |
 |---|---|---|
 | Danh tính | Bootstrap tạo access key local | Thử STS, kiểm tra hết hạn và cấp lại phiên |
-| Bảo vệ dữ liệu | S3 Versioning, DynamoDB PITR được cấu hình | Thử KMS cho S3 trước, sau đó đánh giá khóa riêng cho DynamoDB |
+| Bảo vệ dữ liệu | S3 Versioning, SSE-KMS (CI verified), DynamoDB PITR | Đánh giá khóa riêng cho DynamoDB và phục hồi |
 | Audit | Hash và chỉ mục sự kiện | Thử S3 Access Logging, dự kiến CloudTrail và CloudWatch cho production |
 | Vận hành | Health check, retry, DLQ, kiểm thử phục hồi | Đo backlog, độ trễ, lỗi, thử replay và đối soát |
 | Lưu giữ | Dữ liệu local dùng một lần | Đánh giá S3 Object Lock và khôi phục trên production khi được duyệt riêng |
@@ -92,7 +93,7 @@ flowchart TD
     V --> R
 ```
 
-[Run 52102439730](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/52102439730) trên `e06e3de` đạt 18/18 OPA và 11/11 E2E. Trivy còn chặn image Terraform và cấu hình hạ tầng. Xem [nhật ký bằng chứng](docs/STATE.md) để lấy kết quả mới hơn. Chỉ mở PR vào `main` sau khi đạt tiêu chí MVP và có phê duyệt.
+[Run 52200787713](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/52200787713) trên `1bddb9a` đạt 24/24 OPA, 16 tài nguyên và 11/11 E2E; AWS-0132 đã biến mất. Trivy còn chặn image Terraform và cấu hình hạ tầng. Xem [nhật ký bằng chứng](docs/STATE.md) để lấy kết quả mới hơn. Chỉ mở PR vào `main` sau khi đạt tiêu chí MVP và có phê duyệt.
 
 ## 5. Tiếp tục ở phiên mới
 
