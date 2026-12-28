@@ -112,6 +112,16 @@ jobs:
           mkdir -p "$RUNNER_TEMP/evidence"
           docker compose run --rm --user "$(id -u):$(id -g)" integration python /tests/probe_capabilities.py > "$RUNNER_TEMP/evidence/capabilities.json"
           cat "$RUNNER_TEMP/evidence/capabilities.json"
+      - name: Disposable IAM role and STS compatibility experiment (P1)
+        if: ${{ !cancelled() && steps.e2e.outcome == 'success' }}
+        env:
+          SENTINEL_DISPOSABLE_CI: "1"
+        run: |
+          mkdir -p "$RUNNER_TEMP/evidence"
+          status=0
+          docker compose run --rm --user "$(id -u):$(id -g)" -e SENTINEL_DISPOSABLE_CI integration python /tests/probe_sts_roles.py > "$RUNNER_TEMP/evidence/sts-roles.json" || status=$?
+          cat "$RUNNER_TEMP/evidence/sts-roles.json"
+          exit "$status"
       - name: Disposable KMS capability experiment (P0)
         if: ${{ !cancelled() && steps.e2e.outcome == 'success' }}
         run: |
