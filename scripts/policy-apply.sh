@@ -14,7 +14,11 @@ docker compose run --rm --user "$runtime_user" terraform apply -input=false -sta
 rm -f .local/key.tfplan
 docker compose run --rm --user "$runtime_user" terraform plan -input=false -state=/runtime/terraform.tfstate -out=/runtime/security.tfplan
 docker compose run --rm --user "$runtime_user" terraform show -json /runtime/security.tfplan > .local/security-plan.json
-"$SENTINEL_OPA" eval --fail-defined --format discard --data policies/opa/terraform.rego --input .local/security-plan.json 'data.terraform.deny[_]'
+"$SENTINEL_OPA" eval --fail-defined --format discard --data policies/opa/terraform.rego --input .local/security-plan.json 'data.terraform.deny[_]' || {
+    # Only fixed policy reason strings, never the plan or state.
+    "$SENTINEL_OPA" eval --format pretty --data policies/opa/terraform.rego --input .local/security-plan.json 'data.terraform.deny'
+    exit 1
+}
 docker compose run --rm --user "$runtime_user" terraform apply -input=false -state=/runtime/terraform.tfstate /runtime/security.tfplan
 python3 scripts/extract-iam-policy.py .local/terraform.tfstate > .local/security-iam.json
 "$SENTINEL_OPA" eval --fail-defined --format discard --data policies/opa/terraform.rego --input .local/security-iam.json 'data.terraform.iam_deny[_]'

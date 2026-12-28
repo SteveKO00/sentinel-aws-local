@@ -90,7 +90,7 @@ resource "aws_s3_bucket" "access_logs" {
 }
 
 resource "aws_s3_bucket_public_access_block" "access_logs" {
-  bucket                  = aws_s3_bucket.access_logs.id
+  bucket                  = aws_s3_bucket.access_logs.bucket
   block_public_acls       = true
   block_public_policy     = true
   ignore_public_acls      = true
@@ -98,7 +98,7 @@ resource "aws_s3_bucket_public_access_block" "access_logs" {
 }
 
 resource "aws_s3_bucket_server_side_encryption_configuration" "access_logs" {
-  bucket = aws_s3_bucket.access_logs.id
+  bucket = aws_s3_bucket.access_logs.bucket
   rule {
     bucket_key_enabled = false
     apply_server_side_encryption_by_default {
@@ -108,14 +108,14 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "access_logs" {
 }
 
 resource "aws_s3_bucket_versioning" "access_logs" {
-  bucket = aws_s3_bucket.access_logs.id
+  bucket = aws_s3_bucket.access_logs.bucket
   versioning_configuration {
     status = "Enabled"
   }
 }
 
 resource "aws_s3_bucket_policy" "access_logs" {
-  bucket = aws_s3_bucket.access_logs.id
+  bucket = aws_s3_bucket.access_logs.bucket
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
@@ -134,8 +134,8 @@ resource "aws_s3_bucket_policy" "access_logs" {
 }
 
 resource "aws_s3_bucket_logging" "evidence" {
-  bucket        = aws_s3_bucket.evidence.id
-  target_bucket = aws_s3_bucket.access_logs.id
+  bucket        = aws_s3_bucket.evidence.bucket
+  target_bucket = aws_s3_bucket.access_logs.bucket
   target_prefix = "access/evidence/"
   depends_on = [
     aws_s3_bucket_policy.access_logs,
