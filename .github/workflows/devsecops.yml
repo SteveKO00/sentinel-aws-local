@@ -130,6 +130,16 @@ jobs:
           mkdir -p "$RUNNER_TEMP/evidence"
           docker compose run --rm --user "$(id -u):$(id -g)" integration python /tests/probe_dynamodb_kms.py > "$RUNNER_TEMP/evidence/dynamodb-kms-capabilities.json"
           cat "$RUNNER_TEMP/evidence/dynamodb-kms-capabilities.json"
+      - name: Disposable S3 access logging experiment
+        if: ${{ !cancelled() && steps.e2e.outcome == 'success' }}
+        env:
+          SENTINEL_DISPOSABLE_CI: "1"
+        run: |
+          mkdir -p "$RUNNER_TEMP/evidence"
+          status=0
+          docker compose run --rm --user "$(id -u):$(id -g)" -e SENTINEL_DISPOSABLE_CI integration python /tests/probe_s3_access_logging.py > "$RUNNER_TEMP/evidence/s3-access-logging.json" || status=$?
+          cat "$RUNNER_TEMP/evidence/s3-access-logging.json"
+          exit "$status"
       - name: Worker index conditional round-trip
         if: ${{ !cancelled() && steps.e2e.outcome == 'success' }}
         run: |

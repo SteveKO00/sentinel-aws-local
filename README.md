@@ -94,7 +94,7 @@ flowchart TD
     V --> R
 ```
 
-[Run 52233987425](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/52233987425) trên `8fa3f13` đạt 36/36 OPA, 17 tài nguyên và 12/12 E2E; AWS-0132 và AWS-0025 không còn được báo. Hai binary Terraform đã đạt 0 HIGH/CRITICAL riêng lẻ trong [run 52256196808](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/52256196808). CI MVP đang thử image rebuild kết hợp qua Compose override; local mặc định chưa đổi cho đến khi nghiệm thu. Các gate bảo mật vẫn bắt buộc. Xem [nhật ký bằng chứng](docs/STATE.md) để lấy kết quả mới hơn. Chỉ mở PR vào `main` sau khi đạt tiêu chí MVP và có phê duyệt.
+[Run 52233987425](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/52233987425) trên `8fa3f13` đạt 36/36 OPA, 17 tài nguyên và 12/12 E2E; AWS-0132 và AWS-0025 không còn được báo. Hai binary Terraform đã đạt 0 HIGH/CRITICAL riêng lẻ trong [run 52256196808](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/52256196808). [Run 52261345460](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/52261345460) xác nhận image rebuild kết hợp và đủ sáu image đạt 0 HIGH/CRITICAL, 36 OPA và 12 E2E. Local mặc định vẫn dùng baseline; CI dùng Compose override đã kiểm chứng. FS gate còn AWS-0089 và hai AWS-0123. Đang thử S3 Access Logging trên bucket dùng một lần; chưa thay đổi cấu hình evidence. Xem [nhật ký bằng chứng](docs/STATE.md) để lấy kết quả mới hơn. Chỉ mở PR vào `main` sau khi đạt tiêu chí MVP và có phê duyệt.
 
 ## 5. Tiếp tục ở phiên mới
 
