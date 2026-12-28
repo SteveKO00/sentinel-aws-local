@@ -1,0 +1,111 @@
+name: Terraform source remediation candidates
+on:
+  push:
+    branches: [dev]
+    paths:
+      - '.github/workflows/terraform-remediation.yml'
+      - 'scripts/build-terraform-candidate.sh'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate:
+    if: github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - component: core
+            repository: hashicorp/terraform
+            revision: ae1d170d0a48b0b5f70666c43d6d190c9ca49b55
+          - component: provider
+            repository: hashicorp/terraform-provider-aws
+            revision: 4ffb84dcf85055333c1875a998300659d760730c
+    env:
+      COMPONENT: ${{ matrix.component }}
+      TRIVY_IMAGE: aquasec/trivy@sha256:bcc376de8d77cfe086a917230e818dc9f8528e3c852f7b1aff648949b6258d1c
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: ${{ matrix.repository }}
+          ref: ${{ matrix.revision }}
+          path: .candidate-source
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Rebuild one binary and record dependency evidence
+        run: |
+          mkdir -p "$RUNNER_TEMP/candidate-evidence"
+          sh scripts/build-terraform-candidate.sh "$COMPONENT" "$GITHUB_WORKSPACE/.candidate-source" "$RUNNER_TEMP/candidate-evidence"
+      - name: Prepare isolated candidate Dockerfile
+        run: |
+          cd infra/terraform/environments/local
+          # Only this ephemeral checkout is modified. Do not promote a candidate.
+          sed -i '/^USER 10001:10001/,$d' Dockerfile
+          if [ "$COMPONENT" = core ]; then
+            cp "$RUNNER_TEMP/candidate-evidence/terraform" candidate-terraform
+            printf '%s\n' 'COPY candidate-terraform /bin/terraform' >> Dockerfile
+          else
+            cp "$RUNNER_TEMP/candidate-evidence/terraform-provider-aws_v6.22.0" candidate-provider
+            cat >> Dockerfile <<'EOF'
+          COPY candidate-provider /candidate-mirror/registry.terraform.io/hashicorp/aws/6.22.0/linux_amd64/terraform-provider-aws_v6.22.0
+          RUN rm -rf .terraform .terraform.lock.hcl && terraform init -backend=false -input=false -plugin-dir=/candidate-mirror
+          EOF
+          fi
+          printf '%s\n' 'USER 10001:10001' 'HEALTHCHECK --interval=30s --timeout=10s --retries=3 CMD terraform version >/dev/null && terraform validate -no-color >/dev/null' >> Dockerfile
+      - name: Install verified OPA
+        run: |
+          curl -fsSL https://github.com/open-policy-agent/opa/releases/download/v1.23.3/opa_linux_amd64_static -o "$RUNNER_TEMP/opa"
+          echo "eb9f15fa31dcef64b0becae753dbd3e27ec6fe7641748614d4ea7903af50bd1c  $RUNNER_TEMP/opa" | sha256sum -c -
+          chmod 700 "$RUNNER_TEMP/opa"
+          echo "SENTINEL_OPA=$RUNNER_TEMP/opa" >> "$GITHUB_ENV"
+      - name: OPA policy tests
+        run: '"$SENTINEL_OPA" test -v policies/opa'
+      - name: Provision with candidate (fmt, validate, plan and apply)
+        id: provision
+        run: sh scripts/local-up.sh
+      - name: Verify TLS, E2E and isolation
+        run: |
+          python3 scripts/check-ingress.py
+          docker compose run --rm --user "$(id -u):$(id -g)" integration python -m pytest -q /tests/test_local.py
+          docker compose run --rm --user "$(id -u):$(id -g)" integration python /tests/probe_index_kms_runtime.py
+      - name: Record exact candidate image scan and SBOM
+        if: ${{ !cancelled() && steps.provision.outcome != 'skipped' }}
+        run: |
+          out="$RUNNER_TEMP/candidate-evidence"
+          image="$(docker image inspect sentinel-local-terraform --format '{{.Id}}')"
+          [[ "$image" =~ ^sha256:[0-9a-f]{64}$ ]]
+          printf '%s\n' "$image" > "$out/terraform.image-id.txt"
+          docker save -o "$RUNNER_TEMP/candidate-image.tar" "$image"
+          docker run --rm -v "$RUNNER_TEMP/candidate-image.tar:/image.tar:ro" -v "$out:/out" "$TRIVY_IMAGE" image --input /image.tar --format cyclonedx --output /out/terraform.sbom.json
+          # The other unchanged binary is still vulnerable: this strict gate
+          # must stay red until a combined candidate passes both independent tests.
+          status=0
+          docker run --rm -v "$RUNNER_TEMP/candidate-image.tar:/image.tar:ro" -v "$out:/out" "$TRIVY_IMAGE" image --input /image.tar --scanners vuln --severity HIGH,CRITICAL --format json --output /out/terraform.scan.json --exit-code 1 || status=$?
+          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(json.dumps([{"target":r["Target"],"findings":[{"id":v["VulnerabilityID"],"package":v["PkgName"],"severity":v["Severity"],"installed":v["InstalledVersion"],"fixed":v.get("FixedVersion","")} for v in (r.get("Vulnerabilities") or [])]} for r in d.get("Results",[])],indent=2))' "$out/terraform.scan.json"
+          exit "$status"
+      - name: Cleanup isolated runtime
+        if: ${{ always() && steps.provision.outcome != 'skipped' }}
+        run: sh scripts/local-down.sh
+      - name: Upload source remediation evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: terraform-remediation-${{ matrix.component }}
+          path: |
+            ${{ runner.temp }}/candidate-evidence/*.json
+            ${{ runner.temp }}/candidate-evidence/*.txt
+            ${{ runner.temp }}/candidate-evidence/*.patch
+            ${{ runner.temp }}/candidate-evidence/go.mod
+            ${{ runner.temp }}/candidate-evidence/go.sum
+            ${{ runner.temp }}/candidate-evidence/binary.sha256
+          if-no-files-found: warn
+          retention-days: 14

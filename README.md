@@ -20,7 +20,8 @@ flowchart TD
     Q -->|"Vượt giới hạn nhận lại"| L["SQS · sentinel-dlq"]
     W -->|"Lưu nội dung chuẩn hóa"| S["S3 · sentinel-evidence · SSE-KMS"]
     S --- K["KMS · evidence key"]
-    W -->|"Ghi trạng thái và SHA-256"| D["DynamoDB · sentinel-index"]
+    W -->|"Ghi trạng thái và SHA-256"| D["DynamoDB · sentinel-index · SSE-KMS"]
+    D --- DK["KMS · index key"]
 ```
 
 **HTTP 202 nghĩa là SQS đã nhận sự kiện.** Để biết bản ghi đã lưu xong, kiểm tra trạng thái `COMPLETED` trong DynamoDB. API chỉ gửi SQS. Worker có quyền đọc hàng đợi, ghi và đọc evidence cùng chỉ mục; quyền KMS GenerateDataKey/Decrypt được giới hạn theo key, S3 và prefix evidence. Mỗi ứng dụng đang dùng một IAM user và group riêng trong emulator.
@@ -74,7 +75,7 @@ flowchart TD
 | Hạng mục | Đang có trên dev | Hướng đã duyệt |
 |---|---|---|
 | Danh tính | Bootstrap tạo access key local | Thử STS, kiểm tra hết hạn và cấp lại phiên |
-| Bảo vệ dữ liệu | S3 Versioning, SSE-KMS (CI verified), DynamoDB PITR | Đánh giá khóa riêng cho DynamoDB và phục hồi |
+| Bảo vệ dữ liệu | S3 Versioning, SSE-KMS (CI verified), DynamoDB PITR + SSE-KMS (CI verified) | Kiểm chứng phục hồi |
 | Audit | Hash và chỉ mục sự kiện | Thử S3 Access Logging, dự kiến CloudTrail và CloudWatch cho production |
 | Vận hành | Health check, retry, DLQ, kiểm thử phục hồi | Đo backlog, độ trễ, lỗi, thử replay và đối soát |
 | Lưu giữ | Dữ liệu local dùng một lần | Đánh giá S3 Object Lock và khôi phục trên production khi được duyệt riêng |
@@ -93,7 +94,7 @@ flowchart TD
     V --> R
 ```
 
-[Run 52200787713](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/52200787713) trên `1bddb9a` đạt 24/24 OPA, 16 tài nguyên và 11/11 E2E; AWS-0132 đã biến mất. Trivy còn chặn image Terraform và cấu hình hạ tầng. Xem [nhật ký bằng chứng](docs/STATE.md) để lấy kết quả mới hơn. Chỉ mở PR vào `main` sau khi đạt tiêu chí MVP và có phê duyệt.
+[Run 52233987425](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/52233987425) trên `8fa3f13` đạt 36/36 OPA, 17 tài nguyên và 12/12 E2E; AWS-0132 và AWS-0025 không còn được báo. Trivy còn chặn image Terraform và cấu hình hạ tầng. Xem [nhật ký bằng chứng](docs/STATE.md) để lấy kết quả mới hơn. Chỉ mở PR vào `main` sau khi đạt tiêu chí MVP và có phê duyệt.
 
 ## 5. Tiếp tục ở phiên mới
 
