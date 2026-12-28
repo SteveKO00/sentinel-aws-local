@@ -8,6 +8,7 @@ expected := {
     "aws_sqs_queue.events": "aws_sqs_queue",
     "aws_s3_bucket.evidence": "aws_s3_bucket",
     "aws_kms_key.evidence": "aws_kms_key",
+    "aws_kms_key.index": "aws_kms_key",
     "aws_s3_bucket_server_side_encryption_configuration.evidence": "aws_s3_bucket_server_side_encryption_configuration",
     "aws_s3_bucket_versioning.evidence": "aws_s3_bucket_versioning",
     "aws_s3_bucket_public_access_block.evidence": "aws_s3_bucket_public_access_block",
@@ -40,7 +41,7 @@ deny contains "unexpected resource or operation" if {
 valid_change(r) if {
     r.type == expected[r.address]
     r.mode == "managed"
-    r.address != "aws_kms_key.evidence"
+    not r.address in {"aws_kms_key.evidence", "aws_kms_key.index"}
     r.change.actions == ["create"]
     is_object(r.change.after)
 }
@@ -64,7 +65,7 @@ policy_refs := {
     "aws_iam_group_membership.api": {"aws_iam_group.api.name", "aws_iam_user.api.name"},
     "aws_iam_group_membership.worker": {"aws_iam_group.worker.name", "aws_iam_user.worker.name"},
     "aws_iam_group_policy.api": {"aws_sqs_queue.events.name", "aws_iam_group.api.name"},
-    "aws_iam_group_policy.worker": {"aws_sqs_queue.events.name", "aws_s3_bucket.evidence.bucket", "aws_dynamodb_table.index.name", "aws_iam_group.worker.name", "aws_kms_key.evidence.arn"},
+    "aws_iam_group_policy.worker": {"aws_sqs_queue.events.name", "aws_s3_bucket.evidence.bucket", "aws_dynamodb_table.index.name", "aws_iam_group.worker.name", "aws_kms_key.evidence.arn", "aws_kms_key.index.arn"},
 }
 config_resources := object.get(object.get(object.get(input, "configuration", {}), "root_module", {}), "resources", [])
 deny contains "IAM configuration references missing or unexpected" if {
@@ -104,15 +105,16 @@ valid_statement(s, role) if {
         as_array(s.Resource) == [resource_for(a)]
     }
 }
-valid_policy(p, role, key_arn) if {
+valid_policy(p, role, key_arn, index_arn) if {
     object.keys(p) == {"Version", "Statement"}
     p.Version == "2012-10-17"
     is_array(p.Statement)
     every s in p.Statement {
-        valid_statement_for_key(s, role, key_arn)
+        valid_scoped_statement(s, role, key_arn, index_arn)
     }
     actual := {a | some s in p.Statement; some a in as_array(s.Action)}
     actual == allowed[role]
+    required_kms_scopes(p, role, key_arn, index_arn)
 }
 
 iam_deny contains "missing or unexpected IAM policy" if {
@@ -120,7 +122,7 @@ iam_deny contains "missing or unexpected IAM policy" if {
 }
 iam_deny contains "IAM policy violates exact action/resource allowlist" if {
     some role in {"api", "worker"}
-    not valid_policy(input.policies[role], role, input.key_arn)
+    not valid_policy(input.policies[role], role, input.key_arn, input.index_key.arn)
 }
 
 # SSE-SQS is required explicitly for both local queues. Missing/unknown is denied.
@@ -158,7 +160,7 @@ deny contains "IAM plan policy or user binding violates allowlist" if {
 valid_planned_iam(role) if {
     some r in changes
     r.address == sprintf("aws_iam_group_policy.%s", [role])
-    valid_policy(json.unmarshal(r.change.after.policy), role, planned_key_arn)
+    valid_policy(json.unmarshal(r.change.after.policy), role, planned_key_arn, planned_index_arn)
     group_name := sprintf("sentinel-%s-runtime", [role])
     r.change.after.group == group_name
     some membership in changes
@@ -193,13 +195,14 @@ valid_change(r) if {
 }
 valid_key_phase if {
     input.errored == false
-    count(changes) == 1
-    r := changes[0]
-    r.address == "aws_kms_key.evidence"
-    r.type == "aws_kms_key"
-    r.mode == "managed"
-    r.change.actions == ["create"]
-    valid_key_config(r.change.after)
+    count(changes) == 2
+    {r.address | some r in changes} == {"aws_kms_key.evidence", "aws_kms_key.index"}
+    every r in changes {
+        r.type == "aws_kms_key"
+        r.mode == "managed"
+        r.change.actions == ["create"]
+        valid_key_for_address(r.address, r.change.after)
+    }
 }
 key_deny contains "invalid isolated KMS key plan" if not valid_key_phase
 valid_statement_for_key(s, role, key_arn) if valid_statement(s, role)
@@ -238,4 +241,79 @@ valid_key_state if {
     input.key.arn == input.key_arn
     input.encryption.bucket == "sentinel-evidence"
     valid_encryption(input.encryption, input.key_arn)
+}
+
+valid_key_for_address(address, after) if {
+    address == "aws_kms_key.evidence"
+    valid_key_config(after)
+}
+valid_key_for_address(address, after) if {
+    address == "aws_kms_key.index"
+    valid_index_key(after)
+}
+valid_index_key(after) if {
+    after.description == "Sentinel index encryption"
+    after.enable_key_rotation == true
+    json.unmarshal(after.policy) == key_policy
+}
+valid_change(r) if {
+    r.address == "aws_kms_key.index"
+    r.type == "aws_kms_key"
+    r.mode == "managed"
+    r.change.actions == ["no-op"]
+    valid_index_key(r.change.after)
+    valid_key_arn(r.change.after.arn)
+}
+index_changes := [r | some r in changes; r.address == "aws_kms_key.index"]
+planned_index_arn := index_changes[0].change.after.arn if {
+    count(index_changes) == 1
+    valid_key_arn(index_changes[0].change.after.arn)
+}
+valid_index_encryption(after, arn, evidence_arn) if {
+    valid_key_arn(arn)
+    valid_key_arn(evidence_arn)
+    arn != evidence_arn
+    after.name == "sentinel-index"
+    count(after.server_side_encryption) == 1
+    after.server_side_encryption[0].enabled == true
+    after.server_side_encryption[0].kms_key_arn == arn
+    enabled_pitr(after)
+}
+valid_planned_index if {
+    some r in changes
+    r.address == "aws_dynamodb_table.index"
+    valid_index_encryption(r.change.after, planned_index_arn, planned_key_arn)
+}
+deny contains "DynamoDB dedicated KMS or PITR invalid" if not valid_planned_index
+valid_index_state if {
+    valid_index_key(input.index_key)
+    valid_index_encryption(input.index_table, input.index_key.arn, input.key_arn)
+}
+iam_deny contains "DynamoDB dedicated KMS state invalid" if not valid_index_state
+
+# Index access is separate from evidence access. No wildcard resources, direct
+# KMS calls, or key administration are granted to a runtime identity.
+index_kms_condition := {"StringEquals":{"kms:ViaService":"dynamodb.us-east-1.amazonaws.com","kms:EncryptionContext:aws:dynamodb:tableName":"sentinel-index","kms:EncryptionContext:aws:dynamodb:subscriberId":"000000000000"}}
+valid_index_statement(s, role, arn) if {
+    role == "worker"
+    valid_key_arn(arn)
+    object.keys(s) == {"Effect", "Action", "Resource", "Condition"}
+    s.Effect == "Allow"
+    {a | some a in as_array(s.Action)} == {"kms:GenerateDataKey", "kms:Decrypt"}
+    as_array(s.Resource) == [arn]
+    s.Condition == index_kms_condition
+}
+valid_scoped_statement(s, role, evidence_arn, index_arn) if valid_statement_for_key(s, role, evidence_arn)
+valid_scoped_statement(s, role, evidence_arn, index_arn) if valid_index_statement(s, role, index_arn)
+required_kms_scopes(p, role, evidence_arn, index_arn) if role == "api"
+required_kms_scopes(p, role, evidence_arn, index_arn) if {
+    role == "worker"
+    valid_key_arn(evidence_arn)
+    valid_key_arn(index_arn)
+    evidence_arn != index_arn
+    some s in p.Statement
+    valid_statement_for_key(s, role, evidence_arn)
+    s.Condition == kms_condition
+    some d in p.Statement
+    valid_index_statement(d, role, index_arn)
 }

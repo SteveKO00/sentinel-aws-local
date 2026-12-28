@@ -173,3 +173,15 @@ def test_index_pitr_configuration():
         response["ContinuousBackupsDescription"]["PointInTimeRecoveryDescription"]
         ["PointInTimeRecoveryStatus"] == "ENABLED"
     )
+
+
+def test_index_customer_managed_encryption():
+    # Verify API metadata, not physical encryption or service grant enforcement.
+    table = client("dynamodb").describe_table(TableName="sentinel-index")["Table"]
+    sse = table["SSEDescription"]
+    assert sse["Status"] == "ENABLED"
+    assert sse["SSEType"] == "KMS"
+    arn = sse["KMSMasterKeyArn"]
+    assert arn.startswith("arn:aws:kms:us-east-1:000000000000:key/")
+    rule, = client("s3").get_bucket_encryption(Bucket="sentinel-evidence")["ServerSideEncryptionConfiguration"]["Rules"]
+    assert arn != rule["ApplyServerSideEncryptionByDefault"]["KMSMasterKeyID"]
