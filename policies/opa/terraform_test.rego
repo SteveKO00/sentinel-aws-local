@@ -12,7 +12,10 @@ worker := {"Version":"2012-10-17","Statement":[
 key_arn := "arn:aws:kms:us-east-1:000000000000:key/12345678-1234-1234-1234-123456789012"
 key := {"arn": key_arn, "description": "Sentinel evidence encryption", "enable_key_rotation": true, "policy": json.marshal(terraform.key_policy)}
 encryption := {"bucket":"sentinel-evidence","rule":[{"bucket_key_enabled":false,"apply_server_side_encryption_by_default":[{"sse_algorithm":"aws:kms","kms_master_key_id":key_arn}]}]}
-baseline := {"policies":{"api":api,"worker":worker},"key_arn":key_arn,"key":key,"encryption":encryption}
+index_arn := "arn:aws:kms:us-east-1:000000000000:key/87654321-4321-4321-4321-210987654321"
+index_key := object.union(key, {"arn":index_arn,"description":"Sentinel index encryption"})
+index_table := {"name":"sentinel-index","server_side_encryption":[{"enabled":true,"kms_key_arn":index_arn}],"point_in_time_recovery":[{"enabled":true}]}
+baseline := {"index_key":index_key,"index_table":index_table,"policies":{"api":api,"worker":worker},"key_arn":key_arn,"key":key,"encryption":encryption}
 
 test_iam_baseline if {
     violations := terraform.iam_deny with input as baseline
@@ -123,7 +126,7 @@ test_swapped_membership_denied if {
 
 
 test_kms_phase_allowed if {
-    p := {"errored":false,"resource_changes":[{"address":"aws_kms_key.evidence","type":"aws_kms_key","mode":"managed","change":{"actions":["create"],"after":key}}]}
+    p := {"errored":false,"resource_changes":[{"address":"aws_kms_key.evidence","type":"aws_kms_key","mode":"managed","change":{"actions":["create"],"after":key}},{"address":"aws_kms_key.index","type":"aws_kms_key","mode":"managed","change":{"actions":["create"],"after":index_key}}]}
     v := terraform.key_deny with input as p
     count(v) == 0
 }
@@ -151,4 +154,30 @@ test_wrong_encryption_key_denied if {
     bad := json.patch(baseline,[{"op":"replace","path":"/encryption/rule/0/apply_server_side_encryption_by_default/0/kms_master_key_id","value":"wrong"}])
     v := terraform.iam_deny with input as bad
     "KMS key or encryption state invalid" in v
+}
+
+test_index_same_key_denied if {
+    bad := json.patch(baseline,[{"op":"replace","path":"/index_key/arn","value":key_arn},{"op":"replace","path":"/index_table/server_side_encryption/0/kms_key_arn","value":key_arn}])
+    v := terraform.iam_deny with input as bad
+    "DynamoDB dedicated KMS state invalid" in v
+}
+test_index_disabled_denied if {
+    bad := json.patch(baseline,[{"op":"replace","path":"/index_table/server_side_encryption/0/enabled","value":false}])
+    v := terraform.iam_deny with input as bad
+    "DynamoDB dedicated KMS state invalid" in v
+}
+test_index_missing_denied if {
+    bad := json.patch(baseline,[{"op":"remove","path":"/index_table/server_side_encryption"}])
+    v := terraform.iam_deny with input as bad
+    "DynamoDB dedicated KMS state invalid" in v
+}
+test_index_wrong_key_denied if {
+    bad := json.patch(baseline,[{"op":"replace","path":"/index_table/server_side_encryption/0/kms_key_arn","value":"wrong"}])
+    v := terraform.iam_deny with input as bad
+    "DynamoDB dedicated KMS state invalid" in v
+}
+test_index_pitr_disabled_denied if {
+    bad := json.patch(baseline,[{"op":"replace","path":"/index_table/point_in_time_recovery/0/enabled","value":false}])
+    v := terraform.iam_deny with input as bad
+    "DynamoDB dedicated KMS state invalid" in v
 }

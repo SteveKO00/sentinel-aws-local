@@ -43,7 +43,7 @@ Scope: .github/workflows/, policies/opa/, tests/security/, tests/e2e/, docs/thre
 - [ ] P0 — Kiểm chứng bản vá Terraform CLI/provider với S3 Control và TLS, quét lại đủ sáu image.
 - [ ] P0 — Lập bảng tương thích STS, KMS, S3 Logging theo phiên bản emulator. Read-only discovery verified in 52122885079; S3 Control connection fails. Disposable KMS round-trip verified in 52140710342; STS session and logging mutation tests remain open.
 - [ ] P1 — Thử provider riêng, role, hết hạn, cấp lại phiên, OPA trước và sau apply.
-- [ ] P2 — Thử KMS cho S3 (disposable SSE-KMS verified in 52142995709; Terraform/IAM/OPA verified in 52200787713; AWS-0132 cleared), sau đó đánh giá DynamoDB (disposable KMS probe pending CI). Kiểm tra log, phục hồi và replay riêng.
+- [ ] P2 — Thử KMS cho S3 (disposable SSE-KMS verified in 52142995709; Terraform/IAM/OPA verified in 52200787713; AWS-0132 cleared), sau đó đánh giá DynamoDB (disposable KMS probe verified in 52217881190; Terraform/OPA candidate pending CI). Kiểm tra log, phục hồi và replay riêng.
 - [ ] Đối chiếu tất cả phát hiện với CI. Giữ Bước 4 mở nếu gate chưa đạt, kể cả khi emulator thiếu API.
 
 ## Lộ trình mở rộng sau MVP
