@@ -7,6 +7,12 @@ expected := {
     "aws_sqs_queue.dlq": "aws_sqs_queue",
     "aws_sqs_queue.events": "aws_sqs_queue",
     "aws_s3_bucket.evidence": "aws_s3_bucket",
+    "aws_s3_bucket.access_logs": "aws_s3_bucket",
+    "aws_s3_bucket_public_access_block.access_logs": "aws_s3_bucket_public_access_block",
+    "aws_s3_bucket_server_side_encryption_configuration.access_logs": "aws_s3_bucket_server_side_encryption_configuration",
+    "aws_s3_bucket_versioning.access_logs": "aws_s3_bucket_versioning",
+    "aws_s3_bucket_policy.access_logs": "aws_s3_bucket_policy",
+    "aws_s3_bucket_logging.evidence": "aws_s3_bucket_logging",
     "aws_kms_key.evidence": "aws_kms_key",
     "aws_kms_key.index": "aws_kms_key",
     "aws_s3_bucket_server_side_encryption_configuration.evidence": "aws_s3_bucket_server_side_encryption_configuration",
@@ -317,3 +323,41 @@ required_kms_scopes(p, role, evidence_arn, index_arn) if {
     some d in p.Statement
     valid_index_statement(d, role, index_arn)
 }
+
+# Exact logging destination inventory; no runtime identity receives log access.
+logging_addresses := ["aws_s3_bucket.access_logs","aws_s3_bucket_public_access_block.access_logs","aws_s3_bucket_server_side_encryption_configuration.access_logs","aws_s3_bucket_versioning.access_logs","aws_s3_bucket_policy.access_logs","aws_s3_bucket_logging.evidence"]
+
+log_policy := {"Version":"2012-10-17","Statement":[{"Sid":"AllowSourceLogDelivery","Effect":"Allow","Principal":{"Service":"logging.s3.amazonaws.com"},"Action":"s3:PutObject","Resource":"arn:aws:s3:::sentinel-access-logs/access/evidence/*","Condition":{"ArnLike":{"aws:SourceArn":"arn:aws:s3:::sentinel-evidence"},"StringEquals":{"aws:SourceAccount":"000000000000"}}}]}
+
+valid_logging(m) if {
+    object.keys(m) == {a | some a in logging_addresses}
+    m["aws_s3_bucket.access_logs"].bucket == "sentinel-access-logs"
+    block := m["aws_s3_bucket_public_access_block.access_logs"]
+    block.bucket == "sentinel-access-logs"
+    every flag in public_flags {
+        block[flag] == true
+    }
+    enc := m["aws_s3_bucket_server_side_encryption_configuration.access_logs"]
+    enc.bucket == "sentinel-access-logs"
+    count(enc.rule) == 1
+    enc.rule[0].bucket_key_enabled == false
+    count(enc.rule[0].apply_server_side_encryption_by_default) == 1
+    default := enc.rule[0].apply_server_side_encryption_by_default[0]
+    default.sse_algorithm == "AES256"
+    object.get(default, "kms_master_key_id", "") in {"", null}
+    versioning := m["aws_s3_bucket_versioning.access_logs"]
+    versioning.bucket == "sentinel-access-logs"
+    enabled_versioning(versioning)
+    policy := m["aws_s3_bucket_policy.access_logs"]
+    policy.bucket == "sentinel-access-logs"
+    json.unmarshal(policy.policy) == log_policy
+    logging := m["aws_s3_bucket_logging.evidence"]
+    logging.bucket == "sentinel-evidence"
+    logging.target_bucket == "sentinel-access-logs"
+    logging.target_prefix == "access/evidence/"
+    object.get(logging, "target_grant", []) == []
+}
+
+planned_logging := {r.address: r.change.after | some r in changes; r.address in logging_addresses}
+deny contains "S3 access logging configuration invalid" if not valid_logging(planned_logging)
+iam_deny contains "S3 access logging state invalid" if not valid_logging(input.logging)

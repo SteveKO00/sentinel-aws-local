@@ -16,7 +16,7 @@ encryption := {"bucket":"sentinel-evidence","rule":[{"bucket_key_enabled":false,
 index_arn := "arn:aws:kms:us-east-1:000000000000:key/87654321-4321-4321-4321-210987654321"
 index_key := object.union(key, {"arn":index_arn,"description":"Sentinel index encryption"})
 index_table := {"name":"sentinel-index","server_side_encryption":[{"enabled":true,"kms_key_arn":index_arn}],"point_in_time_recovery":[{"enabled":true}]}
-baseline := {"index_key":index_key,"index_table":index_table,"policies":{"api":api,"worker":worker},"key_arn":key_arn,"key":key,"encryption":encryption}
+baseline := {"logging":logging_fixture,"index_key":index_key,"index_table":index_table,"policies":{"api":api,"worker":worker},"key_arn":key_arn,"key":key,"encryption":encryption}
 
 test_iam_baseline if {
     violations := terraform.iam_deny with input as baseline
@@ -219,4 +219,87 @@ test_index_kms_api_denied if {
     bad := json.patch(baseline,[{"op":"add","path":"/policies/api/Statement/-","value":worker.Statement[4]}])
     v := terraform.iam_deny with input as bad
     "IAM policy violates exact action/resource allowlist" in v
+}
+
+logging_fixture := {"aws_s3_bucket.access_logs":{"bucket":"sentinel-access-logs"},"aws_s3_bucket_public_access_block.access_logs":{"bucket":"sentinel-access-logs","block_public_acls":true,"block_public_policy":true,"ignore_public_acls":true,"restrict_public_buckets":true},"aws_s3_bucket_server_side_encryption_configuration.access_logs":{"bucket":"sentinel-access-logs","rule":[{"bucket_key_enabled":false,"apply_server_side_encryption_by_default":[{"sse_algorithm":"AES256","kms_master_key_id":""}]}]},"aws_s3_bucket_versioning.access_logs":{"bucket":"sentinel-access-logs","versioning_configuration":[{"status":"Enabled"}]},"aws_s3_bucket_policy.access_logs":{"bucket":"sentinel-access-logs","policy":json.marshal(terraform.log_policy)},"aws_s3_bucket_logging.evidence":{"bucket":"sentinel-evidence","target_bucket":"sentinel-access-logs","target_prefix":"access/evidence/","target_grant":[]}}
+test_logging_valid if {
+    terraform.valid_logging(logging_fixture)
+}
+test_logging_plan_allowed if {
+    plan := {"resource_changes":[{"address":a,"change":{"after":v}} | some a,v in logging_fixture]}
+    violations := terraform.deny with input as plan
+    not "S3 access logging configuration invalid" in violations
+}
+test_logging_missing_denied if {
+    bad := json.patch(logging_fixture, [{"op":"remove","path":"/aws_s3_bucket_logging.evidence"}])
+    not terraform.valid_logging(bad)
+    violations := terraform.iam_deny with input as object.union(baseline, {"logging":bad})
+    "S3 access logging state invalid" in violations
+}
+test_logging_recursive_denied if {
+    bad := json.patch(logging_fixture, [{"op":"replace","path":"/aws_s3_bucket_logging.evidence/bucket","value":"sentinel-access-logs"}])
+    not terraform.valid_logging(bad)
+    violations := terraform.iam_deny with input as object.union(baseline, {"logging":bad})
+    "S3 access logging state invalid" in violations
+}
+test_logging_wrong_target_denied if {
+    bad := json.patch(logging_fixture, [{"op":"replace","path":"/aws_s3_bucket_logging.evidence/target_bucket","value":"sentinel-evidence"}])
+    not terraform.valid_logging(bad)
+    violations := terraform.iam_deny with input as object.union(baseline, {"logging":bad})
+    "S3 access logging state invalid" in violations
+}
+test_logging_wrong_prefix_denied if {
+    bad := json.patch(logging_fixture, [{"op":"replace","path":"/aws_s3_bucket_logging.evidence/target_prefix","value":""}])
+    not terraform.valid_logging(bad)
+    violations := terraform.iam_deny with input as object.union(baseline, {"logging":bad})
+    "S3 access logging state invalid" in violations
+}
+test_logging_public_denied if {
+    bad := json.patch(logging_fixture, [{"op":"replace","path":"/aws_s3_bucket_public_access_block.access_logs/block_public_policy","value":false}])
+    not terraform.valid_logging(bad)
+    violations := terraform.iam_deny with input as object.union(baseline, {"logging":bad})
+    "S3 access logging state invalid" in violations
+}
+test_logging_wrong_sse_denied if {
+    bad := json.patch(logging_fixture, [{"op":"replace","path":"/aws_s3_bucket_server_side_encryption_configuration.access_logs/rule/0/apply_server_side_encryption_by_default/0/sse_algorithm","value":"aws:kms"}])
+    not terraform.valid_logging(bad)
+    violations := terraform.iam_deny with input as object.union(baseline, {"logging":bad})
+    "S3 access logging state invalid" in violations
+}
+test_logging_grants_denied if {
+    bad := json.patch(logging_fixture, [{"op":"replace","path":"/aws_s3_bucket_logging.evidence/target_grant","value":[{"permission":"FULL_CONTROL"}]}])
+    not terraform.valid_logging(bad)
+    violations := terraform.iam_deny with input as object.union(baseline, {"logging":bad})
+    "S3 access logging state invalid" in violations
+}
+test_logging_versioning_denied if {
+    bad := json.patch(logging_fixture, [{"op":"replace","path":"/aws_s3_bucket_versioning.access_logs/versioning_configuration/0/status","value":"Suspended"}])
+    not terraform.valid_logging(bad)
+    violations := terraform.iam_deny with input as object.union(baseline, {"logging":bad})
+    "S3 access logging state invalid" in violations
+}
+test_logging_policy_principal_denied if {
+    p := json.patch(terraform.log_policy, [{"op":"replace","path":"/Statement/0/Principal","value":"*"}])
+    bad := json.patch(logging_fixture, [{"op":"replace","path":"/aws_s3_bucket_policy.access_logs/policy","value":json.marshal(p)}])
+    not terraform.valid_logging(bad)
+}
+test_logging_policy_action_denied if {
+    p := json.patch(terraform.log_policy, [{"op":"replace","path":"/Statement/0/Action","value":"s3:*"}])
+    bad := json.patch(logging_fixture, [{"op":"replace","path":"/aws_s3_bucket_policy.access_logs/policy","value":json.marshal(p)}])
+    not terraform.valid_logging(bad)
+}
+test_logging_policy_resource_denied if {
+    p := json.patch(terraform.log_policy, [{"op":"replace","path":"/Statement/0/Resource","value":"*"}])
+    bad := json.patch(logging_fixture, [{"op":"replace","path":"/aws_s3_bucket_policy.access_logs/policy","value":json.marshal(p)}])
+    not terraform.valid_logging(bad)
+}
+test_logging_policy_source_denied if {
+    p := json.patch(terraform.log_policy, [{"op":"remove","path":"/Statement/0/Condition/ArnLike"}])
+    bad := json.patch(logging_fixture, [{"op":"replace","path":"/aws_s3_bucket_policy.access_logs/policy","value":json.marshal(p)}])
+    not terraform.valid_logging(bad)
+}
+test_logging_policy_account_denied if {
+    p := json.patch(terraform.log_policy, [{"op":"replace","path":"/Statement/0/Condition/StringEquals/aws:SourceAccount","value":"111111111111"}])
+    bad := json.patch(logging_fixture, [{"op":"replace","path":"/aws_s3_bucket_policy.access_logs/policy","value":json.marshal(p)}])
+    not terraform.valid_logging(bad)
 }

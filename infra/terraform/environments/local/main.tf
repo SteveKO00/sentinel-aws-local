@@ -84,6 +84,66 @@ resource "aws_s3_bucket_public_access_block" "evidence" {
   restrict_public_buckets = true
 }
 
+# Dedicated server access log destination. Never enable logging on this bucket.
+resource "aws_s3_bucket" "access_logs" {
+  bucket = "sentinel-access-logs"
+}
+
+resource "aws_s3_bucket_public_access_block" "access_logs" {
+  bucket                  = aws_s3_bucket.access_logs.id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "access_logs" {
+  bucket = aws_s3_bucket.access_logs.id
+  rule {
+    bucket_key_enabled = false
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
+}
+
+resource "aws_s3_bucket_versioning" "access_logs" {
+  bucket = aws_s3_bucket.access_logs.id
+  versioning_configuration {
+    status = "Enabled"
+  }
+}
+
+resource "aws_s3_bucket_policy" "access_logs" {
+  bucket = aws_s3_bucket.access_logs.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid       = "AllowSourceLogDelivery"
+      Effect    = "Allow"
+      Principal = { Service = "logging.s3.amazonaws.com" }
+      Action    = "s3:PutObject"
+      Resource  = "arn:aws:s3:::sentinel-access-logs/access/evidence/*"
+      Condition = {
+        ArnLike      = { "aws:SourceArn" = "arn:aws:s3:::sentinel-evidence" }
+        StringEquals = { "aws:SourceAccount" = "000000000000" }
+      }
+    }]
+  })
+  depends_on = [aws_s3_bucket_public_access_block.access_logs]
+}
+
+resource "aws_s3_bucket_logging" "evidence" {
+  bucket        = aws_s3_bucket.evidence.id
+  target_bucket = aws_s3_bucket.access_logs.id
+  target_prefix = "access/evidence/"
+  depends_on = [
+    aws_s3_bucket_policy.access_logs,
+    aws_s3_bucket_server_side_encryption_configuration.access_logs,
+    aws_s3_bucket_versioning.access_logs
+  ]
+}
+
 resource "aws_kms_key" "index" {
   description         = "Sentinel index encryption"
   enable_key_rotation = true

@@ -130,6 +130,14 @@ jobs:
           mkdir -p "$RUNNER_TEMP/evidence"
           docker compose run --rm --user "$(id -u):$(id -g)" integration python /tests/probe_dynamodb_kms.py > "$RUNNER_TEMP/evidence/dynamodb-kms-capabilities.json"
           cat "$RUNNER_TEMP/evidence/dynamodb-kms-capabilities.json"
+      - name: Verify Terraform S3 logging configuration
+        if: ${{ !cancelled() && steps.provision.outcome == 'success' }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/evidence"
+          status=0
+          docker compose run --rm --user "$(id -u):$(id -g)" integration python /tests/verify_s3_logging.py > "$RUNNER_TEMP/evidence/s3-logging-configuration.json" || status=$?
+          cat "$RUNNER_TEMP/evidence/s3-logging-configuration.json"
+          exit "$status"
       - name: Disposable S3 access logging experiment
         if: ${{ !cancelled() && steps.e2e.outcome == 'success' }}
         env:
