@@ -233,49 +233,49 @@ test_logging_plan_allowed if {
 test_logging_missing_denied if {
     bad := json.patch(logging_fixture, [{"op":"remove","path":"/aws_s3_bucket_logging.evidence"}])
     not terraform.valid_logging(bad)
-    violations := terraform.iam_deny with input as object.union(baseline, {"logging":bad})
+    violations := terraform.iam_deny with input as json.patch(baseline, [{"op":"replace","path":"/logging","value":bad}])
     "S3 access logging state invalid" in violations
 }
 test_logging_recursive_denied if {
     bad := json.patch(logging_fixture, [{"op":"replace","path":"/aws_s3_bucket_logging.evidence/bucket","value":"sentinel-access-logs"}])
     not terraform.valid_logging(bad)
-    violations := terraform.iam_deny with input as object.union(baseline, {"logging":bad})
+    violations := terraform.iam_deny with input as json.patch(baseline, [{"op":"replace","path":"/logging","value":bad}])
     "S3 access logging state invalid" in violations
 }
 test_logging_wrong_target_denied if {
     bad := json.patch(logging_fixture, [{"op":"replace","path":"/aws_s3_bucket_logging.evidence/target_bucket","value":"sentinel-evidence"}])
     not terraform.valid_logging(bad)
-    violations := terraform.iam_deny with input as object.union(baseline, {"logging":bad})
+    violations := terraform.iam_deny with input as json.patch(baseline, [{"op":"replace","path":"/logging","value":bad}])
     "S3 access logging state invalid" in violations
 }
 test_logging_wrong_prefix_denied if {
     bad := json.patch(logging_fixture, [{"op":"replace","path":"/aws_s3_bucket_logging.evidence/target_prefix","value":""}])
     not terraform.valid_logging(bad)
-    violations := terraform.iam_deny with input as object.union(baseline, {"logging":bad})
+    violations := terraform.iam_deny with input as json.patch(baseline, [{"op":"replace","path":"/logging","value":bad}])
     "S3 access logging state invalid" in violations
 }
 test_logging_public_denied if {
     bad := json.patch(logging_fixture, [{"op":"replace","path":"/aws_s3_bucket_public_access_block.access_logs/block_public_policy","value":false}])
     not terraform.valid_logging(bad)
-    violations := terraform.iam_deny with input as object.union(baseline, {"logging":bad})
+    violations := terraform.iam_deny with input as json.patch(baseline, [{"op":"replace","path":"/logging","value":bad}])
     "S3 access logging state invalid" in violations
 }
 test_logging_wrong_sse_denied if {
     bad := json.patch(logging_fixture, [{"op":"replace","path":"/aws_s3_bucket_server_side_encryption_configuration.access_logs/rule/0/apply_server_side_encryption_by_default/0/sse_algorithm","value":"aws:kms"}])
     not terraform.valid_logging(bad)
-    violations := terraform.iam_deny with input as object.union(baseline, {"logging":bad})
+    violations := terraform.iam_deny with input as json.patch(baseline, [{"op":"replace","path":"/logging","value":bad}])
     "S3 access logging state invalid" in violations
 }
 test_logging_grants_denied if {
     bad := json.patch(logging_fixture, [{"op":"replace","path":"/aws_s3_bucket_logging.evidence/target_grant","value":[{"permission":"FULL_CONTROL"}]}])
     not terraform.valid_logging(bad)
-    violations := terraform.iam_deny with input as object.union(baseline, {"logging":bad})
+    violations := terraform.iam_deny with input as json.patch(baseline, [{"op":"replace","path":"/logging","value":bad}])
     "S3 access logging state invalid" in violations
 }
 test_logging_versioning_denied if {
     bad := json.patch(logging_fixture, [{"op":"replace","path":"/aws_s3_bucket_versioning.access_logs/versioning_configuration/0/status","value":"Suspended"}])
     not terraform.valid_logging(bad)
-    violations := terraform.iam_deny with input as object.union(baseline, {"logging":bad})
+    violations := terraform.iam_deny with input as json.patch(baseline, [{"op":"replace","path":"/logging","value":bad}])
     "S3 access logging state invalid" in violations
 }
 test_logging_policy_principal_denied if {
@@ -302,4 +302,23 @@ test_logging_policy_account_denied if {
     p := json.patch(terraform.log_policy, [{"op":"replace","path":"/Statement/0/Condition/StringEquals/aws:SourceAccount","value":"111111111111"}])
     bad := json.patch(logging_fixture, [{"op":"replace","path":"/aws_s3_bucket_policy.access_logs/policy","value":json.marshal(p)}])
     not terraform.valid_logging(bad)
+}
+
+# object.union recursively merges nested objects and can restore deleted keys.
+# Use JSON Patch replacement to exercise the exact invalid state.
+test_logging_state_field_missing_denied if {
+    bad := json.patch(baseline, [{"op":"remove","path":"/logging"}])
+    violations := terraform.iam_deny with input as bad
+    "S3 access logging state invalid" in violations
+}
+test_logging_state_null_denied if {
+    bad := json.patch(baseline, [{"op":"replace","path":"/logging","value":null}])
+    violations := terraform.iam_deny with input as bad
+    "S3 access logging state invalid" in violations
+}
+test_logging_plan_missing_denied if {
+    bad := json.patch(logging_fixture, [{"op":"remove","path":"/aws_s3_bucket_logging.evidence"}])
+    plan := {"resource_changes":[{"address":a,"change":{"after":v}} | some a,v in bad]}
+    violations := terraform.deny with input as plan
+    "S3 access logging configuration invalid" in violations
 }

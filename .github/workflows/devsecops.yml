@@ -74,12 +74,6 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           persist-credentials: false
-      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
-        with:
-          go-version: '1.27.5'
-          cache: false
-      - name: Rebuild both verified Terraform components
-        run: sh scripts/prepare-combined-terraform.sh
       - name: Install verified OPA
         run: |
           curl -fsSL https://github.com/open-policy-agent/opa/releases/download/v1.23.3/opa_linux_amd64_static -o "$RUNNER_TEMP/opa"
@@ -88,6 +82,12 @@ jobs:
           echo "SENTINEL_OPA=$RUNNER_TEMP/opa" >> "$GITHUB_ENV"
       - name: OPA positive and negative tests
         run: '"$SENTINEL_OPA" test -v policies/opa'
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Rebuild both verified Terraform components
+        run: sh scripts/prepare-combined-terraform.sh
       - name: Build, Terraform plan policy, apply and IAM policy
         id: provision
         run: sh scripts/local-up.sh

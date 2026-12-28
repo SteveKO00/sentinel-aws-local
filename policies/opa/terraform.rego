@@ -330,6 +330,7 @@ logging_addresses := ["aws_s3_bucket.access_logs","aws_s3_bucket_public_access_b
 log_policy := {"Version":"2012-10-17","Statement":[{"Sid":"AllowSourceLogDelivery","Effect":"Allow","Principal":{"Service":"logging.s3.amazonaws.com"},"Action":"s3:PutObject","Resource":"arn:aws:s3:::sentinel-access-logs/access/evidence/*","Condition":{"ArnLike":{"aws:SourceArn":"arn:aws:s3:::sentinel-evidence"},"StringEquals":{"aws:SourceAccount":"000000000000"}}}]}
 
 valid_logging(m) if {
+    is_object(m)
     object.keys(m) == {a | some a in logging_addresses}
     m["aws_s3_bucket.access_logs"].bucket == "sentinel-access-logs"
     block := m["aws_s3_bucket_public_access_block.access_logs"]
@@ -360,4 +361,4 @@ valid_logging(m) if {
 
 planned_logging := {r.address: r.change.after | some r in changes; r.address in logging_addresses}
 deny contains "S3 access logging configuration invalid" if not valid_logging(planned_logging)
-iam_deny contains "S3 access logging state invalid" if not valid_logging(input.logging)
+iam_deny contains "S3 access logging state invalid" if not valid_logging(object.get(input, "logging", {}))
