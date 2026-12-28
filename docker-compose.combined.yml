@@ -1,0 +1,6 @@
+# CI-only combined candidate; default local Compose remains the baseline.
+services:
+  terraform:
+    build:
+      context: ./infra/terraform/environments/local
+      dockerfile: Dockerfile.combined

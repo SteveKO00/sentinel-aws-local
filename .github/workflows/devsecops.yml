@@ -67,11 +67,19 @@ jobs:
   local:
     if: github.ref == 'refs/heads/dev'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 100
+    env:
+      COMPOSE_FILE: docker-compose.yml:docker-compose.combined.yml
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Rebuild both verified Terraform components
+        run: sh scripts/prepare-combined-terraform.sh
       - name: Install verified OPA
         run: |
           curl -fsSL https://github.com/open-policy-agent/opa/releases/download/v1.23.3/opa_linux_amd64_static -o "$RUNNER_TEMP/opa"
@@ -83,6 +91,11 @@ jobs:
       - name: Build, Terraform plan policy, apply and IAM policy
         id: provision
         run: sh scripts/local-up.sh
+      - name: Verify combined Terraform binary identities
+        run: |
+          mkdir -p "$RUNNER_TEMP/evidence"
+          sh scripts/verify-combined-terraform.sh > "$RUNNER_TEMP/evidence/combined-runtime.sha256.txt"
+          cat "$RUNNER_TEMP/evidence/combined-runtime.sha256.txt"
       - name: Verify tool image default users
         run: |
           for service in terraform integration bootstrap; do
@@ -162,10 +175,11 @@ jobs:
             printf '%s\n' "$image" > "$RUNNER_TEMP/evidence/$service.image-id.txt"
             docker save -o "$RUNNER_TEMP/image.tar" "$image"
             docker run --rm -v "$RUNNER_TEMP/image.tar:/image.tar:ro" -v "$RUNNER_TEMP/evidence:/out" -v "$RUNNER_TEMP/trivy-cache:/root/.cache/trivy" "$TRIVY_IMAGE" image --input /image.tar --format cyclonedx --output "/out/$service.sbom.json"
-            docker run --rm -v "$RUNNER_TEMP/image.tar:/image.tar:ro" -v "$RUNNER_TEMP/evidence:/out" -v "$RUNNER_TEMP/trivy-cache:/root/.cache/trivy" "$TRIVY_IMAGE" image --input /image.tar --scanners vuln --severity HIGH,CRITICAL --format json --output "/out/$service.scan.json" --exit-code 1 || scan_failed=1
+            docker run --rm -v "$RUNNER_TEMP/image.tar:/image.tar:ro" -v "$RUNNER_TEMP/evidence:/out" -v "$RUNNER_TEMP/trivy-cache:/root/.cache/trivy" "$TRIVY_IMAGE" image --input /image.tar --scanners vuln --severity HIGH,CRITICAL --list-all-pkgs --format json --output "/out/$service.scan.json" --exit-code 1 || scan_failed=1
             rm -f "$RUNNER_TEMP/image.tar"
             echo "::endgroup::"
           done
+          python3 scripts/verify-combined-inventory.py "$RUNNER_TEMP/evidence/terraform.scan.json"
           test "$scan_failed" -eq 0
       - name: Filesystem security scan
         if: success() || failure()

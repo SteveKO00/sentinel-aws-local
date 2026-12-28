@@ -228,3 +228,6 @@ __marimo__/
 *.tfstate
 *.tfstate.*
 *.tfplan
+
+# Generated Terraform combined candidate build inputs
+infra/terraform/environments/local/.combined/
