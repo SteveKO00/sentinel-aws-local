@@ -40,7 +40,7 @@ Scope: .github/workflows/, policies/opa/, tests/security/, tests/e2e/, docs/thre
 
 ### Phần đã duyệt trong Bước 4
 
-- [ ] P0 — Kiểm chứng bản vá Terraform CLI/provider với S3 Control và TLS, quét lại đủ sáu image. Current artifact 18026565043 extracted; independent Core/provider source rebuild candidates pending CI.
+- [ ] P0 — Kiểm chứng bản vá Terraform CLI/provider với S3 Control và TLS, quét lại đủ sáu image. Current artifact 18026565043 extracted; Core rebuild verified in 52235968170 (5 original findings absent, 1 new version-attribution finding under investigation); provider dependency resolution fix pending CI.
 - [ ] P0 — Lập bảng tương thích STS, KMS, S3 Logging theo phiên bản emulator. Read-only discovery verified in 52122885079; S3 Control connection fails. Disposable KMS round-trip verified in 52140710342; STS session and logging mutation tests remain open.
 - [ ] P1 — Thử provider riêng, role, hết hạn, cấp lại phiên, OPA trước và sau apply.
 - [ ] P2 — Thử KMS cho S3 (disposable SSE-KMS verified in 52142995709; Terraform/IAM/OPA verified in 52200787713; AWS-0132 cleared), sau đó đánh giá DynamoDB (disposable KMS probe verified in 52217881190; Terraform/OPA candidate regressed E2E in 52220113356; rollback and worker baseline diagnostic PASS in 52221741773; A/B verified AccessDeniedException in 52223528101; scoped index KMS fix verified in 52233987425, AWS-0025 cleared). Kiểm tra log, phục hồi và replay riêng.

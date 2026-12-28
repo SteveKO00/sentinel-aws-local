@@ -10,6 +10,9 @@ source_dir="$2"
 output_dir="$3"
 mkdir -p "$output_dir"
 cd "$source_dir"
+# Retain source/toolchain evidence even if module resolution fails.
+git rev-parse HEAD > "$output_dir/upstream-commit.txt"
+go version > "$output_dir/toolchain.txt"
 case "$candidate" in
   core)
     test "$(git rev-parse HEAD)" = ae1d170d0a48b0b5f70666c43d6d190c9ca49b55
@@ -19,7 +22,7 @@ case "$candidate" in
     ;;
   provider)
     test "$(git rev-parse HEAD)" = 4ffb84dcf85055333c1875a998300659d760730c
-    go get golang.org/x/net@v0.64.0 golang.org/x/crypto@v0.60.0 golang.org/x/mod@v0.40.0 golang.org/x/text@v0.44.0 google.golang.org/grpc@v1.83.2 go.opentelemetry.io/otel@v1.44.0
+    go get golang.org/x/net@v0.64.0 golang.org/x/crypto@v0.60.0 golang.org/x/mod@v0.42.0 golang.org/x/text@v0.44.0 google.golang.org/grpc@v1.83.2 go.opentelemetry.io/otel@v1.44.0
     binary=terraform-provider-aws_v6.22.0
     ldflags="-X github.com/hashicorp/terraform-provider-aws/version.ProviderVersion=6.22.0"
     ;;
