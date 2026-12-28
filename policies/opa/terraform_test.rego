@@ -6,9 +6,13 @@ api := {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["sqs:Sen
 worker := {"Version":"2012-10-17","Statement":[
     {"Effect":"Allow","Action":["sqs:ReceiveMessage","sqs:DeleteMessage","sqs:ChangeMessageVisibility"],"Resource":"arn:aws:sqs:us-east-1:000000000000:sentinel-events"},
     {"Effect":"Allow","Action":["s3:PutObject","s3:GetObject"],"Resource":"arn:aws:s3:::sentinel-evidence/evidence/v1/*"},
-    {"Effect":"Allow","Action":["dynamodb:GetItem","dynamodb:PutItem","dynamodb:UpdateItem"],"Resource":"arn:aws:dynamodb:us-east-1:000000000000:table/sentinel-index"}
+    {"Effect":"Allow","Action":["dynamodb:GetItem","dynamodb:PutItem","dynamodb:UpdateItem"],"Resource":"arn:aws:dynamodb:us-east-1:000000000000:table/sentinel-index"},
+    {"Effect":"Allow","Action":["kms:GenerateDataKey","kms:Decrypt"],"Resource":"arn:aws:kms:us-east-1:000000000000:key/12345678-1234-1234-1234-123456789012","Condition":{"StringEquals":{"kms:ViaService":"s3.us-east-1.amazonaws.com"},"StringLike":{"kms:EncryptionContext:aws:s3:arn":"arn:aws:s3:::sentinel-evidence/evidence/v1/*"}}}
 ]}
-baseline := {"policies":{"api":api,"worker":worker}}
+key_arn := "arn:aws:kms:us-east-1:000000000000:key/12345678-1234-1234-1234-123456789012"
+key := {"arn": key_arn, "description": "Sentinel evidence encryption", "enable_key_rotation": true, "policy": json.marshal(terraform.key_policy)}
+encryption := {"bucket":"sentinel-evidence","rule":[{"bucket_key_enabled":false,"apply_server_side_encryption_by_default":[{"sse_algorithm":"aws:kms","kms_master_key_id":key_arn}]}]}
+baseline := {"policies":{"api":api,"worker":worker},"key_arn":key_arn,"key":key,"encryption":encryption}
 
 test_iam_baseline if {
     violations := terraform.iam_deny with input as baseline
@@ -81,25 +85,26 @@ planned_iam := {"resource_changes": [
     {"address": "aws_iam_group_policy.api", "change": {"after": {"policy": json.marshal(api), "group": "sentinel-api-runtime"}}},
     {"address": "aws_iam_group_policy.worker", "change": {"after": {"policy": json.marshal(worker), "group": "sentinel-worker-runtime"}}},
     {"address": "aws_iam_group_membership.api", "change": {"after": {"group": "sentinel-api-runtime", "users": ["sentinel-ingestion"]}}},
-    {"address": "aws_iam_group_membership.worker", "change": {"after": {"group": "sentinel-worker-runtime", "users": ["sentinel-worker"]}}}
+    {"address": "aws_iam_group_membership.worker", "change": {"after": {"group": "sentinel-worker-runtime", "users": ["sentinel-worker"]}}},
+    {"address":"aws_kms_key.evidence","change":{"after":key}}
 ]}
 test_known_plan_iam_allowed if {
     violations := terraform.deny with input as planned_iam
     not "IAM plan policy or user binding violates allowlist" in violations
 }
 test_unknown_plan_iam_denied if {
-    bad := {"resource_changes": [{"address": "aws_iam_group_policy.api", "change": {"after": {"group": "sentinel-api-runtime"}}}, planned_iam.resource_changes[1], planned_iam.resource_changes[2], planned_iam.resource_changes[3]]}
+    bad := {"resource_changes": [{"address": "aws_iam_group_policy.api", "change": {"after": {"group": "sentinel-api-runtime"}}}, planned_iam.resource_changes[1], planned_iam.resource_changes[2], planned_iam.resource_changes[3], planned_iam.resource_changes[4]]}
     violations := terraform.deny with input as bad
     "IAM plan policy or user binding violates allowlist" in violations
 }
 test_wrong_plan_user_denied if {
-    bad := {"resource_changes": [{"address": "aws_iam_group_policy.api", "change": {"after": {"policy": json.marshal(api), "group": "sentinel-worker-runtime"}}}, planned_iam.resource_changes[1], planned_iam.resource_changes[2], planned_iam.resource_changes[3]]}
+    bad := {"resource_changes": [{"address": "aws_iam_group_policy.api", "change": {"after": {"policy": json.marshal(api), "group": "sentinel-worker-runtime"}}}, planned_iam.resource_changes[1], planned_iam.resource_changes[2], planned_iam.resource_changes[3], planned_iam.resource_changes[4]]}
     violations := terraform.deny with input as bad
     "IAM plan policy or user binding violates allowlist" in violations
 }
 test_wildcard_plan_policy_denied if {
     bad_policy := object.union(api, {"Statement": [{"Effect": "Allow", "Action": "sqs:*", "Resource": "*"}]})
-    bad := {"resource_changes": [{"address": "aws_iam_group_policy.api", "change": {"after": {"policy": json.marshal(bad_policy), "group": "sentinel-api-runtime"}}}, planned_iam.resource_changes[1], planned_iam.resource_changes[2], planned_iam.resource_changes[3]]}
+    bad := {"resource_changes": [{"address": "aws_iam_group_policy.api", "change": {"after": {"policy": json.marshal(bad_policy), "group": "sentinel-api-runtime"}}}, planned_iam.resource_changes[1], planned_iam.resource_changes[2], planned_iam.resource_changes[3], planned_iam.resource_changes[4]]}
     violations := terraform.deny with input as bad
     "IAM plan policy or user binding violates allowlist" in violations
 }
@@ -114,4 +119,36 @@ test_swapped_membership_denied if {
     bad := json.patch(planned_iam, [{"op": "replace", "path": "/resource_changes/3/change/after/group", "value": "sentinel-api-runtime"}])
     violations := terraform.deny with input as bad
     "IAM plan policy or user binding violates allowlist" in violations
+}
+
+
+test_kms_phase_allowed if {
+    p := {"errored":false,"resource_changes":[{"address":"aws_kms_key.evidence","type":"aws_kms_key","mode":"managed","change":{"actions":["create"],"after":key}}]}
+    v := terraform.key_deny with input as p
+    count(v) == 0
+}
+test_kms_phase_extra_resource_denied if {
+    p := {"errored":false,"resource_changes":[{"address":"aws_kms_key.evidence","type":"aws_kms_key","mode":"managed","change":{"actions":["create"],"after":key}},{"address":"aws_iam_user.worker"}]}
+    v := terraform.key_deny with input as p
+    count(v) > 0
+}
+test_kms_wildcard_denied if {
+    bad := json.patch(baseline,[{"op":"replace","path":"/policies/worker/Statement/3/Resource","value":"*"}])
+    v := terraform.iam_deny with input as bad
+    "IAM policy violates exact action/resource allowlist" in v
+}
+test_kms_condition_missing_denied if {
+    bad := json.patch(baseline,[{"op":"remove","path":"/policies/worker/Statement/3/Condition"}])
+    v := terraform.iam_deny with input as bad
+    "IAM policy violates exact action/resource allowlist" in v
+}
+test_api_kms_denied if {
+    bad := json.patch(baseline,[{"op":"add","path":"/policies/api/Statement/-","value":worker.Statement[3]}])
+    v := terraform.iam_deny with input as bad
+    "IAM policy violates exact action/resource allowlist" in v
+}
+test_wrong_encryption_key_denied if {
+    bad := json.patch(baseline,[{"op":"replace","path":"/encryption/rule/0/apply_server_side_encryption_by_default/0/kms_master_key_id","value":"wrong"}])
+    v := terraform.iam_deny with input as bad
+    "KMS key or encryption state invalid" in v
 }

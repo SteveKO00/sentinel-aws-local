@@ -7,10 +7,24 @@ state = json.loads(Path(sys.argv[1]).read_text())
 users = {"api": "sentinel-ingestion", "worker": "sentinel-worker"}
 policies = {}
 memberships = set()
+key = None
+encryption = None
 for resource in state["resources"]:
     kind = resource["type"]
     if resource["mode"] != "managed":
         continue
+    if kind in {"aws_kms_key", "aws_s3_bucket_server_side_encryption_configuration"}:
+        if resource["name"] != "evidence" or len(resource["instances"]) != 1:
+            raise ValueError("Unexpected encryption resource")
+        attrs = resource["instances"][0]["attributes"]
+        if kind == "aws_kms_key":
+            if key is not None:
+                raise ValueError("Duplicate key")
+            key = {name: attrs[name] for name in ("arn", "description", "enable_key_rotation", "policy")}
+        else:
+            if encryption is not None:
+                raise ValueError("Duplicate encryption configuration")
+            encryption = {"bucket": attrs["bucket"], "rule": attrs["rule"]}
     if kind == "aws_iam_user_policy":
         raise ValueError("Direct user policy")
     if kind not in {"aws_iam_group_policy", "aws_iam_group_membership"}:
@@ -32,4 +46,6 @@ for resource in state["resources"]:
         policies[role] = json.loads(attrs["policy"])
 if memberships != users.keys() or policies.keys() != users.keys():
     raise ValueError("Incomplete IAM bindings")
-json.dump({"policies": policies}, sys.stdout)
+if key is None or encryption is None:
+    raise ValueError("Missing encryption state")
+json.dump({"policies": policies, "key_arn": key["arn"], "key": key, "encryption": encryption}, sys.stdout)

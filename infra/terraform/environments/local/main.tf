@@ -20,6 +20,7 @@ provider "aws" {
     sqs      = "https://127.0.0.1:9297"
     s3       = "https://127.0.0.1:9297"
     dynamodb = "https://127.0.0.1:9297"
+    kms      = "https://127.0.0.1:9297"
   }
 }
 
@@ -41,6 +42,31 @@ resource "aws_sqs_queue" "events" {
 
 resource "aws_s3_bucket" "evidence" {
   bucket = "sentinel-evidence"
+}
+
+resource "aws_kms_key" "evidence" {
+  description         = "Sentinel evidence encryption"
+  enable_key_rotation = true
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { AWS = "arn:aws:iam::000000000000:root" }
+      Action    = "kms:*"
+      Resource  = "*"
+    }]
+  })
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "evidence" {
+  bucket = aws_s3_bucket.evidence.id
+  rule {
+    bucket_key_enabled = false
+    apply_server_side_encryption_by_default {
+      sse_algorithm     = "aws:kms"
+      kms_master_key_id = aws_kms_key.evidence.arn
+    }
+  }
 }
 
 resource "aws_s3_bucket_versioning" "evidence" {
@@ -116,7 +142,16 @@ resource "aws_iam_group_policy" "worker" {
     Statement = [
       { Effect = "Allow", Action = ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:ChangeMessageVisibility"], Resource = "arn:aws:sqs:us-east-1:000000000000:${aws_sqs_queue.events.name}" },
       { Effect = "Allow", Action = ["s3:PutObject", "s3:GetObject"], Resource = "arn:aws:s3:::${aws_s3_bucket.evidence.bucket}/evidence/v1/*" },
-      { Effect = "Allow", Action = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"], Resource = "arn:aws:dynamodb:us-east-1:000000000000:table/${aws_dynamodb_table.index.name}" }
+      { Effect = "Allow", Action = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"], Resource = "arn:aws:dynamodb:us-east-1:000000000000:table/${aws_dynamodb_table.index.name}" },
+      {
+        Effect   = "Allow"
+        Action   = ["kms:GenerateDataKey", "kms:Decrypt"]
+        Resource = aws_kms_key.evidence.arn
+        Condition = {
+          StringEquals = { "kms:ViaService" = "s3.us-east-1.amazonaws.com" }
+          StringLike   = { "kms:EncryptionContext:aws:s3:arn" = "arn:aws:s3:::sentinel-evidence/evidence/v1/*" }
+        }
+      }
     ]
   })
 }

@@ -4,6 +4,14 @@ set -eu
 umask 077
 test -x "${SENTINEL_OPA:?OPA binary required}"
 runtime_user="$(id -u):$(id -g)"
+# A newly allocated key ARN is unknown until creation. Guard the isolated key
+# phase, then validate the full policy with its exact ARN before any IAM apply.
+test ! -e .local/terraform.tfstate
+docker compose run --rm --user "$runtime_user" terraform plan -input=false -state=/runtime/terraform.tfstate -target=aws_kms_key.evidence -out=/runtime/key.tfplan
+docker compose run --rm --user "$runtime_user" terraform show -json /runtime/key.tfplan > .local/security-plan.json
+"$SENTINEL_OPA" eval --fail-defined --format discard --data policies/opa/terraform.rego --input .local/security-plan.json 'data.terraform.key_deny[_]'
+docker compose run --rm --user "$runtime_user" terraform apply -input=false -state=/runtime/terraform.tfstate /runtime/key.tfplan
+rm -f .local/key.tfplan
 docker compose run --rm --user "$runtime_user" terraform plan -input=false -state=/runtime/terraform.tfstate -out=/runtime/security.tfplan
 docker compose run --rm --user "$runtime_user" terraform show -json /runtime/security.tfplan > .local/security-plan.json
 "$SENTINEL_OPA" eval --fail-defined --format discard --data policies/opa/terraform.rego --input .local/security-plan.json 'data.terraform.deny[_]'

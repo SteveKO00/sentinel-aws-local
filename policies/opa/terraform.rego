@@ -7,6 +7,8 @@ expected := {
     "aws_sqs_queue.dlq": "aws_sqs_queue",
     "aws_sqs_queue.events": "aws_sqs_queue",
     "aws_s3_bucket.evidence": "aws_s3_bucket",
+    "aws_kms_key.evidence": "aws_kms_key",
+    "aws_s3_bucket_server_side_encryption_configuration.evidence": "aws_s3_bucket_server_side_encryption_configuration",
     "aws_s3_bucket_versioning.evidence": "aws_s3_bucket_versioning",
     "aws_s3_bucket_public_access_block.evidence": "aws_s3_bucket_public_access_block",
     "aws_dynamodb_table.index": "aws_dynamodb_table",
@@ -38,6 +40,7 @@ deny contains "unexpected resource or operation" if {
 valid_change(r) if {
     r.type == expected[r.address]
     r.mode == "managed"
+    r.address != "aws_kms_key.evidence"
     r.change.actions == ["create"]
     is_object(r.change.after)
 }
@@ -61,7 +64,7 @@ policy_refs := {
     "aws_iam_group_membership.api": {"aws_iam_group.api.name", "aws_iam_user.api.name"},
     "aws_iam_group_membership.worker": {"aws_iam_group.worker.name", "aws_iam_user.worker.name"},
     "aws_iam_group_policy.api": {"aws_sqs_queue.events.name", "aws_iam_group.api.name"},
-    "aws_iam_group_policy.worker": {"aws_sqs_queue.events.name", "aws_s3_bucket.evidence.bucket", "aws_dynamodb_table.index.name", "aws_iam_group.worker.name"},
+    "aws_iam_group_policy.worker": {"aws_sqs_queue.events.name", "aws_s3_bucket.evidence.bucket", "aws_dynamodb_table.index.name", "aws_iam_group.worker.name", "aws_kms_key.evidence.arn"},
 }
 config_resources := object.get(object.get(object.get(input, "configuration", {}), "root_module", {}), "resources", [])
 deny contains "IAM configuration references missing or unexpected" if {
@@ -83,7 +86,7 @@ correct_references(address, refs) if {
 # read from Terraform state after apply. Never publish the state.
 allowed := {
     "api": {"sqs:SendMessage"},
-    "worker": {"sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:ChangeMessageVisibility", "s3:PutObject", "s3:GetObject", "dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"},
+    "worker": {"sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:ChangeMessageVisibility", "s3:PutObject", "s3:GetObject", "dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "kms:GenerateDataKey", "kms:Decrypt"},
 }
 resource_for(action) := "arn:aws:sqs:us-east-1:000000000000:sentinel-events" if startswith(action, "sqs:")
 resource_for(action) := "arn:aws:s3:::sentinel-evidence/evidence/v1/*" if startswith(action, "s3:")
@@ -101,12 +104,12 @@ valid_statement(s, role) if {
         as_array(s.Resource) == [resource_for(a)]
     }
 }
-valid_policy(p, role) if {
+valid_policy(p, role, key_arn) if {
     object.keys(p) == {"Version", "Statement"}
     p.Version == "2012-10-17"
     is_array(p.Statement)
     every s in p.Statement {
-        valid_statement(s, role)
+        valid_statement_for_key(s, role, key_arn)
     }
     actual := {a | some s in p.Statement; some a in as_array(s.Action)}
     actual == allowed[role]
@@ -117,7 +120,7 @@ iam_deny contains "missing or unexpected IAM policy" if {
 }
 iam_deny contains "IAM policy violates exact action/resource allowlist" if {
     some role in {"api", "worker"}
-    not valid_policy(input.policies[role], role)
+    not valid_policy(input.policies[role], role, input.key_arn)
 }
 
 # SSE-SQS is required explicitly for both local queues. Missing/unknown is denied.
@@ -155,7 +158,7 @@ deny contains "IAM plan policy or user binding violates allowlist" if {
 valid_planned_iam(role) if {
     some r in changes
     r.address == sprintf("aws_iam_group_policy.%s", [role])
-    valid_policy(json.unmarshal(r.change.after.policy), role)
+    valid_policy(json.unmarshal(r.change.after.policy), role, planned_key_arn)
     group_name := sprintf("sentinel-%s-runtime", [role])
     r.change.after.group == group_name
     some membership in changes
@@ -164,3 +167,75 @@ valid_planned_iam(role) if {
     membership.change.after.users == [runtime_user_name[role]]
 }
 runtime_user_name := {"api": "sentinel-ingestion", "worker": "sentinel-worker"}
+
+# The first phase can create ONLY the dedicated key. The second phase must
+# retain that key unchanged and validate its actual ARN before granting access.
+key_policy := {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"AWS":"arn:aws:iam::000000000000:root"},"Action":"kms:*","Resource":"*"}]}
+kms_condition := {"StringEquals":{"kms:ViaService":"s3.us-east-1.amazonaws.com"},"StringLike":{"kms:EncryptionContext:aws:s3:arn":"arn:aws:s3:::sentinel-evidence/evidence/v1/*"}}
+valid_key_config(after) if {
+    after.description == "Sentinel evidence encryption"
+    after.enable_key_rotation == true
+    json.unmarshal(after.policy) == key_policy
+}
+valid_key_arn(arn) if regex.match("^arn:aws:kms:us-east-1:000000000000:key/[A-Za-z0-9-]+$", arn)
+key_changes := [r | some r in changes; r.address == "aws_kms_key.evidence"]
+planned_key_arn := key_changes[0].change.after.arn if {
+    count(key_changes) == 1
+    valid_key_arn(key_changes[0].change.after.arn)
+}
+valid_change(r) if {
+    r.address == "aws_kms_key.evidence"
+    r.type == "aws_kms_key"
+    r.mode == "managed"
+    r.change.actions == ["no-op"]
+    valid_key_config(r.change.after)
+    valid_key_arn(r.change.after.arn)
+}
+valid_key_phase if {
+    input.errored == false
+    count(changes) == 1
+    r := changes[0]
+    r.address == "aws_kms_key.evidence"
+    r.type == "aws_kms_key"
+    r.mode == "managed"
+    r.change.actions == ["create"]
+    valid_key_config(r.change.after)
+}
+key_deny contains "invalid isolated KMS key plan" if not valid_key_phase
+valid_statement_for_key(s, role, key_arn) if valid_statement(s, role)
+valid_statement_for_key(s, role, key_arn) if {
+    role == "worker"
+    valid_key_arn(key_arn)
+    object.keys(s) == {"Effect", "Action", "Resource", "Condition"}
+    s.Effect == "Allow"
+    {a | some a in as_array(s.Action)} == {"kms:GenerateDataKey", "kms:Decrypt"}
+    as_array(s.Resource) == [key_arn]
+    s.Condition == kms_condition
+}
+valid_encryption(after, arn) if {
+    valid_key_arn(arn)
+    count(after.rule) == 1
+    rule := after.rule[0]
+    rule.bucket_key_enabled == false
+    count(rule.apply_server_side_encryption_by_default) == 1
+    rule.apply_server_side_encryption_by_default[0] == {"sse_algorithm": "aws:kms", "kms_master_key_id": arn}
+}
+deny contains "S3 evidence SSE-KMS configuration invalid" if {
+    not valid_planned_encryption
+}
+valid_planned_encryption if {
+    some r in changes
+    r.address == "aws_s3_bucket_server_side_encryption_configuration.evidence"
+    valid_encryption(r.change.after, planned_key_arn)
+    some c in config_resources
+    c.address == r.address
+    "aws_s3_bucket.evidence.id" in c.expressions.bucket.references
+}
+iam_deny contains "KMS key or encryption state invalid" if not valid_key_state
+valid_key_state if {
+    valid_key_arn(input.key_arn)
+    valid_key_config(input.key)
+    input.key.arn == input.key_arn
+    input.encryption.bucket == "sentinel-evidence"
+    valid_encryption(input.encryption, input.key_arn)
+}

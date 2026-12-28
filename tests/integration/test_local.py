@@ -52,6 +52,15 @@ def test_e2e():
         return item if item.get("state") == {"S": "COMPLETED"} else None
     item = wait_for(completed)
     obj = item["s3_key"]["S"]
+    rule, = s3.get_bucket_encryption(Bucket="sentinel-evidence")["ServerSideEncryptionConfiguration"]["Rules"]
+    default = rule["ApplyServerSideEncryptionByDefault"]
+    assert default["SSEAlgorithm"] == "aws:kms"
+    assert not rule.get("BucketKeyEnabled", False)
+    key_arn = default["KMSMasterKeyID"]
+    assert key_arn.startswith("arn:aws:kms:us-east-1:000000000000:key/")
+    head = s3.head_object(Bucket="sentinel-evidence", Key=obj)
+    assert head["ServerSideEncryption"] == "aws:kms"
+    assert head["SSEKMSKeyId"] == key_arn
     original = s3.get_object(Bucket="sentinel-evidence", Key=obj)["Body"].read()
     assert json.loads(original) == event
     assert hashlib.sha256(original).hexdigest() == item["sha256"]["S"]
