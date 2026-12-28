@@ -126,8 +126,23 @@ jobs:
           # The other unchanged binary is still vulnerable: this strict gate
           # must stay red until a combined candidate passes both independent tests.
           status=0
-          docker run --rm -v "$RUNNER_TEMP/candidate-image.tar:/image.tar:ro" -v "$out:/out" "$TRIVY_IMAGE" image --input /image.tar --scanners vuln --severity HIGH,CRITICAL --format json --output /out/terraform.scan.json --exit-code 1 || status=$?
+          docker run --rm -v "$RUNNER_TEMP/candidate-image.tar:/image.tar:ro" -v "$out:/out" "$TRIVY_IMAGE" image --input /image.tar --scanners vuln --severity HIGH,CRITICAL --list-all-pkgs --format json --output /out/terraform.scan.json --exit-code 1 || status=$?
           python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(json.dumps([{"target":r["Target"],"findings":[{"id":v["VulnerabilityID"],"package":v["PkgName"],"severity":v["Severity"],"installed":v["InstalledVersion"],"fixed":v.get("FixedVersion","")} for v in (r.get("Vulnerabilities") or [])]} for r in d.get("Results",[])],indent=2))' "$out/terraform.scan.json"
+          # Do not accept an absent main module as a clean result. Require the
+          # scanner inventory to identify the actual base release on the binary.
+          if [ "$COMPONENT" = provider ]; then
+            python3 - "$out/terraform.scan.json" <<'PY'
+          import json, sys
+          d = json.load(open(sys.argv[1]))
+          results = [r for r in d.get("Results", []) if "terraform-provider-aws" in r.get("Target", "") and r.get("Type") == "gobinary"]
+          assert len(results) == 1, "expected exactly one scanned provider binary"
+          packages = results[0].get("Packages") or []
+          main = [p for p in packages if p.get("Name") == "github.com/hashicorp/terraform-provider-aws"]
+          assert len(main) == 1, "provider main module not identified"
+          assert main[0]["Version"].lstrip("v") == "6.22.0", "provider version attribution mismatch"
+          print("Provider main module attribution verified:", main[0]["Version"])
+          PY
+          fi
           exit "$status"
       - name: Cleanup isolated runtime
         if: ${{ always() && steps.provision.outcome != 'skipped' }}
