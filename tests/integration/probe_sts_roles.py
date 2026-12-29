@@ -4,7 +4,7 @@ import os
 import re
 import secrets
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import boto3
 from botocore.config import Config
@@ -83,8 +83,19 @@ def main():
     arns = {k: f"arn:aws:iam::{ACCOUNT}:role/{v}" for k, v in names.items()}
     users = {k: v + "-issuer" for k, v in names.items()}
     results = {}
-    stage = "CreateIdentities"
+    stage = "CreateDisposableQueue"
     try:
+        queue_name = "sentinel-probe-sts-" + suffix
+        queue = client("sqs").create_queue(QueueName=queue_name, Attributes={"SqsManagedSseEnabled": "true"})["QueueUrl"]
+        from urllib.parse import urlsplit
+        parts = urlsplit(queue)
+        if (parts.scheme, parts.hostname, parts.port) != ("https", "127.0.0.1", 9297) or parts.username or parts.password or parts.query or parts.fragment:
+            raise RuntimeError("Unexpected queue endpoint")
+        queue_arn = f"arn:aws:sqs:us-east-1:{ACCOUNT}:{queue_name}"
+        if client("sqs").get_queue_attributes(QueueUrl=queue, AttributeNames=["QueueArn"])["Attributes"]["QueueArn"] != queue_arn:
+            raise RuntimeError("Unexpected queue ARN")
+        results[stage] = {"status": "configuration_verified"}
+        stage = "CreateIdentities"
         # Separate narrowly scoped issuers, no provisioner credentials in scoped clients.
         for k in names:
             iam.create_user(UserName=users[k])
@@ -100,6 +111,14 @@ def main():
                                 PolicyDocument=json.dumps(grant))
             if iam.get_user_policy(UserName=users[k], PolicyName="probe-assume-only")["PolicyDocument"] != grant:
                 raise RuntimeError("Issuer policy mismatch")
+        results[stage] = {"status": "configuration_verified"}
+        stage = "RolePermissions"
+        for k in names:
+            actions = ["sqs:SendMessage"] if k == "api" else ["sqs:ReceiveMessage", "sqs:DeleteMessage"]
+            policy = {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": actions, "Resource": queue_arn}]}
+            iam.put_role_policy(RoleName=names[k], PolicyName="probe-queue-only", PolicyDocument=json.dumps(policy))
+            if iam.get_role_policy(RoleName=names[k], PolicyName="probe-queue-only")["PolicyDocument"] != policy:
+                raise RuntimeError("Role permissions mismatch")
         results[stage] = {"status": "configuration_verified"}
         stage = "CreateIssuerKeys"
         issuers = {k: scoped("sts", iam.create_access_key(UserName=users[k])["AccessKey"])
@@ -143,56 +162,80 @@ def main():
                 raise RuntimeError("Reissued session identity mismatch")
             results[stage] = {"status": "new_session_verified"}
 
-        # Exercise SDK refresh with an intentionally short local cache lifetime.
-        # This does not alter STS token expiry or claim server-side expiration.
-        stage = "SDKRefresh"
-        k = "api"
-        initial = sessions[k]
+        # Verify actual data-plane calls with role sessions, never provisioner.
+        stage = "RoleQueueRoundtrip"
+        api = scoped("sqs", sessions["api"])
+        worker = scoped("sqs", sessions["worker"])
+        body = secrets.token_hex(16)
+        api.send_message(QueueUrl=queue, MessageBody=body)
+        results["ApiReceiveDenied"] = negative(lambda: api.receive_message(QueueUrl=queue, WaitTimeSeconds=0))
+        results["WorkerSendDenied"] = negative(lambda: worker.send_message(QueueUrl=queue, MessageBody="negative-probe"))
+        messages = worker.receive_message(QueueUrl=queue, WaitTimeSeconds=5).get("Messages", [])
+        if len(messages) != 1 or messages[0]["Body"] != body:
+            raise RuntimeError("Role queue roundtrip mismatch")
+        worker.delete_message(QueueUrl=queue, ReceiptHandle=messages[0]["ReceiptHandle"])
+        results[stage] = {"status": "roundtrip_verified"}
+
         def metadata(c, expiry):
             return {"access_key": c["AccessKeyId"], "secret_key": c["SecretAccessKey"],
                     "token": c["SessionToken"], "expiry_time": expiry.isoformat()}
-        from datetime import timedelta
-        calls = []
-        def refresh():
-            c = assume(k, "sdk-refresh")
-            calls.append(1)
-            return metadata(c, c["Expiration"])
-        credentials = RefreshableCredentials.create_from_metadata(
-            metadata(initial, datetime.now(timezone.utc) + timedelta(seconds=1)),
-            refresh_using=refresh, method="sentinel-disposable",
-            advisory_timeout=5, mandatory_timeout=5)
-        sdk = Session()
-        sdk._credentials = credentials
-        sts = sdk.create_client("sts", endpoint_url=ENDPOINT, region_name="us-east-1",
-                                verify=CA, config=CONFIG)
-        if not identity(sts, names[k], "sdk-refresh") or not calls:
-            raise RuntimeError("SDK refresh identity mismatch")
-        results[stage] = {"status": "sdk_refresh_verified"}
 
-        stage = "SDKRefreshFailure"
-        def fail_refresh():
-            raise RuntimeError("Intentional unavailable issuer")
-        failed = RefreshableCredentials.create_from_metadata(
-            metadata(initial, datetime.now(timezone.utc) - timedelta(seconds=1)),
-            refresh_using=fail_refresh, method="sentinel-disposable",
-            advisory_timeout=5, mandatory_timeout=5)
-        try:
-            failed.get_frozen_credentials()
-        except RuntimeError:
-            results[stage] = {"status": "sdk_fail_closed_verified"}
-        else:
-            results[stage] = {"status": "unexpected_success"}
+        # Both role providers refresh independently. Short SDK cache lifetime
+        # is distinct from the unmodified server-side token expiration.
+        for k in names:
+            stage = "SDKRefresh_" + k
+            initial = sessions[k]
+            calls = []
+            def refresh():
+                c = assume(k, "sdk-refresh")
+                calls.append(1)
+                return metadata(c, c["Expiration"])
+            credentials = RefreshableCredentials.create_from_metadata(
+                metadata(initial, datetime.now(timezone.utc) + timedelta(seconds=1)),
+                refresh_using=refresh, method="sentinel-disposable",
+                advisory_timeout=5, mandatory_timeout=5)
+            sdk = Session()
+            sdk._credentials = credentials
+            sts = sdk.create_client("sts", endpoint_url=ENDPOINT, region_name="us-east-1",
+                                    verify=CA, config=CONFIG)
+            if not identity(sts, names[k], "sdk-refresh") or not calls:
+                raise RuntimeError("SDK refresh identity mismatch")
+            results[stage] = {"status": "sdk_refresh_verified"}
 
-        # AWS AssumeRole minimum is 900s. Wait only if emulator actually
-        # returns a short expiry; otherwise record real expiry as untested.
+            stage = "SDKRefreshFailure_" + k
+            def fail_refresh():
+                raise RuntimeError("Intentional unavailable issuer")
+            failed = RefreshableCredentials.create_from_metadata(
+                metadata(initial, datetime.now(timezone.utc) - timedelta(seconds=1)),
+                refresh_using=fail_refresh, method="sentinel-disposable",
+                advisory_timeout=5, mandatory_timeout=5)
+            try:
+                failed.get_frozen_credentials()
+            except RuntimeError:
+                results[stage] = {"status": "sdk_fail_closed_verified"}
+            else:
+                results[stage] = {"status": "unexpected_success"}
+
+        # Real expiration: wait for both original tokens, not renewed ones.
+        # Bound the wait to 16 minutes, with a monotonic deadline and wall-clock
+        # verification. Never change emulator clock or forge token metadata.
         stage = "ServerExpiration"
-        remaining = (initial["Expiration"] - datetime.now(timezone.utc)).total_seconds()
-        if remaining <= 30:
-            time.sleep(max(0, remaining) + 2)
-            results[stage] = negative(lambda: scoped("sts", initial).get_caller_identity())
-        else:
-            results[stage] = {"status": "not_tested_within_bounded_window",
-                              "remaining_seconds": int(remaining)}
+        deadline = time.monotonic() + 960
+        expiry = max(c["Expiration"] for c in sessions.values()) + timedelta(seconds=3)
+        while datetime.now(timezone.utc) < expiry and time.monotonic() < deadline:
+            time.sleep(min(5, max(0, (expiry - datetime.now(timezone.utc)).total_seconds())))
+        for k in names:
+            stage = "ServerExpiration_" + k
+            if datetime.now(timezone.utc) < sessions[k]["Expiration"] + timedelta(seconds=3):
+                results[stage] = {"status": "not_tested_within_bounded_window"}
+                continue
+            results[stage] = negative(lambda: scoped("sts", sessions[k]).get_caller_identity())
+            stage = "PostExpiryReissue_" + k
+            c = assume(k, "post-expiry")
+            if c["AccessKeyId"] == sessions[k]["AccessKeyId"] or not identity(
+                    scoped("sts", c), names[k], "post-expiry"):
+                raise RuntimeError("Post-expiry reissue mismatch")
+            results[stage] = {"status": "new_session_verified"}
     except (ClientError, BotoCoreError) as exc:
         results[stage] = error(exc)
     except (RuntimeError, KeyError, TypeError, ValueError):
@@ -200,12 +243,15 @@ def main():
         raise RuntimeError("STS probe verification failed") from None
     finally:
         # No tokens, keys, raw responses or role/session IDs leave the process.
-        for key in ("CreateIdentities", "CreateIssuerKeys", "IssuerIdentity",
+        for key in ("CreateDisposableQueue", "CreateIdentities", "RolePermissions", "CreateIssuerKeys", "IssuerIdentity",
                     "AssumeRole_api", "AssumeRole_worker", "SessionIdentity_api",
                     "SessionIdentity_worker", "MissingToken_api", "MissingToken_worker",
                     "WrongToken_api", "WrongToken_worker", "CrossRole_api", "CrossRole_worker",
-                    "Reissue_api", "Reissue_worker", "SDKRefresh", "SDKRefreshFailure",
-                    "ServerExpiration"):
+                    "Reissue_api", "Reissue_worker", "RoleQueueRoundtrip",
+                    "ApiReceiveDenied", "WorkerSendDenied", "SDKRefresh_api", "SDKRefresh_worker",
+                    "SDKRefreshFailure_api", "SDKRefreshFailure_worker",
+                    "ServerExpiration_api", "ServerExpiration_worker",
+                    "PostExpiryReissue_api", "PostExpiryReissue_worker"):
             results.setdefault(key, {"status": "not_run"})
         print(json.dumps({"scope": "disposable_sts_compatibility", "results": results},
                          sort_keys=True))
