@@ -228,3 +228,11 @@ Ba ca DisableKey đều unexpected_success và Enabled -> Disabled. S3 GetObject
 
 ### 06 Lessons learned
 Hỏi: Policy có Explicit Deny và readback đúng, có thể kết luận API bị chặn không? Đáp: Không; phải kiểm tra response và hậu quả thực tế. S3 control PASS không chứng minh KMS admin authorization. [AWS security limitations](https://docs.aws.amazon.com/emulator/latest/userguide/security.html). Tiếp tục P2 recovery/replay độc lập, giữ P1 blocked. Đồng bộ Notion pending readback.
+
+## 31/12/2026 — Phục hồi Worker sau gián đoạn khóa evidence
+- Objective — Bảo toàn bản tin khi không ghi được evidence.
+- Fundamentals — Bản tin trong DLQ chứng minh đường redrive. Chỉ kiểm tra PENDING chưa đủ để chứng minh bản tin còn tồn tại.
+- Implementation — Trong CI dùng một event ID ngẫu nhiên, tắt khóa evidence trên stack tạm, chờ đúng nội dung trong DLQ, bật lại khóa trong finally và gửi lại một lần.
+- Debugging — Nếu đã COMPLETED trong lúc khóa tắt, kiểm tra khả năng mô phỏng SSE-KMS. Nếu không thấy đúng bản tin, kiểm tra redrive và thời gian chờ. Không xóa bản tin khác.
+- Verification — Xem kms-recovery.json, đối chiếu stage, restored, pending_and_dlq và archive_verified. Chờ CI. Chỉ xóa receipt sau khi so khớp nội dung, SHA-256, metadata, khóa và index.
+- Lessons learned — CI 52935285484 thất bại ở quyền DisableKey và AWS-0123. Kết quả recovery độc lập với hai lỗi đó.

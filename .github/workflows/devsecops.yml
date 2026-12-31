@@ -234,6 +234,17 @@ jobs:
           docker compose run --rm --user "$(id -u):$(id -g)" integration python /tests/probe_index_kms_runtime.py > "$RUNNER_TEMP/evidence/index-kms-runtime.json" || status=$?
           cat "$RUNNER_TEMP/evidence/index-kms-runtime.json"
           exit "$status"
+      - name: Verify recovery from evidence key interruption and controlled replay
+        if: ${{ !cancelled() && steps.e2e.outcome == 'success' }}
+        timeout-minutes: 8
+        env:
+          SENTINEL_DISPOSABLE_CI: "1"
+        run: |
+          mkdir -p "$RUNNER_TEMP/evidence"
+          status=0
+          docker compose run --rm --user "$(id -u):$(id -g)" -e SENTINEL_DISPOSABLE_CI integration python /tests/probe_kms_recovery.py > "$RUNNER_TEMP/evidence/kms-recovery.json" || status=$?
+          cat "$RUNNER_TEMP/evidence/kms-recovery.json"
+          exit "$status"
       - name: Verify disposable persistence
         if: ${{ !cancelled() && steps.e2e.outcome == 'success' }}
         run: sh scripts/check-persistence.sh
