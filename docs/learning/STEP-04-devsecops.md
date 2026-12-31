@@ -244,3 +244,23 @@ Hỏi: Policy có Explicit Deny và readback đúng, có thể kết luận API 
 - Debugging — Trước đây một số kết quả bất thường chỉ được ghi JSON. Bây giờ thiếu mục hoặc sai kết quả đều làm bước STS thất bại. Lỗi chữ ký không thay thế AccessDenied khi kiểm tra sai quyền.
 - Verification — CI 52977527718 trên f3a942c có 28 kết quả STS đúng và phục hồi qua DLQ thành công. Đối chiếu năm dòng issuer-lifecycle.jsonl ở run kế tiếp. Chưa xác nhận phép thử mới.
 - Lessons learned — Chỉ chấp nhận kết quả theo phạm vi đã đo. Ba lần DisableKey vẫn thành công ngoài dự kiến và hai AWS-0123 vẫn mở.
+
+## Compatibility 1400
+
+AWS Emulator 1.0.1400 · [CI 52984310243](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/52984310243) · artifact 18340042194
+
+| Phép thử | Bằng chứng | Phạm vi kết luận |
+|---|---|---|
+| STS | 28/28 | AssumeRole, từ chối sai role, hết hạn thực và cấp lại |
+| Issuer riêng | 5/5 | Hai client refresh, xóa khóa nguồn và từ chối hai yêu cầu mới |
+| Worker, S3 SSE-KMS, DynamoDB | 30/36 | Lỗi ở ba lần DisableKey và ba lần khóa đổi trạng thái |
+| Phục hồi | stage complete | PENDING, DLQ, bật lại khóa, replay và đối soát đạt |
+| S3 access logging | Cấu hình đạt | Chưa thấy log trong 30 giây |
+
+## 31/12/2026 — Khóa dependency Python
+- Objective — Dừng build khi xuất hiện dependency ngoài danh sách.
+- Fundamentals — Phiên bản cố định giúp tái lập lựa chọn gói. Hash được duyệt trước mới kiểm tra được nội dung tải về có đúng bản đã duyệt.
+- Implementation — Kiểm tra cú pháp pin, chặn trùng tên sau chuẩn hóa, tải wheel theo danh sách rồi cài từ kho cục bộ. Docker cắt mạng khi cài. Chạy pip check và loại công cụ build khỏi runtime như trước.
+- Debugging — Khi thiếu wheel, kiểm tra phiên bản Python, nền tảng musllinux hoặc manylinux và các dependency của extras. Giữ chế độ cài offline khi sửa lock.
+- Verification — Năm danh sách khớp log cài đặt ở f7a2ca8. Cần xem CI mới để xác nhận build. Chưa kiểm tra hash bằng danh sách chuẩn.
+- Lessons learned — Phân biệt danh sách đã cài ở một lần chạy với ràng buộc áp dụng cho lần build kế tiếp.

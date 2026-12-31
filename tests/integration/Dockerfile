@@ -3,7 +3,19 @@ RUN apk upgrade --no-cache
 
 FROM base AS build
 COPY tests/integration/requirements.lock /tmp/requirements.lock
-RUN python -m venv /opt/venv && /opt/venv/bin/pip install --no-cache-dir --upgrade pip==26.3.1 setuptools==84.2.1 && /opt/venv/bin/pip install --no-cache-dir --no-build-isolation -r /tmp/requirements.lock && /opt/venv/bin/pip check && /opt/venv/bin/pip uninstall -y setuptools pip
+# Only wheels listed in the lock may be fetched. Resolve the full dependency
+# graph offline, including requested extras. Leave wheels in the build stage.
+RUN python -m venv /opt/venv && \
+    /opt/venv/bin/python -m pip download --no-cache-dir --only-binary=:all: --no-deps \
+        --dest /tmp/tools pip==26.3.1 setuptools==84.2.1 && \
+    /opt/venv/bin/python -m pip install --no-index --no-cache-dir --upgrade /tmp/tools/*.whl && \
+    /opt/venv/bin/python -m pip download --no-cache-dir --only-binary=:all: --no-deps \
+        --dest /tmp/wheels -r /tmp/requirements.lock && \
+    sha256sum /tmp/tools/*.whl /tmp/wheels/*.whl
+RUN --network=none /opt/venv/bin/python -m pip install --no-cache-dir --no-index \
+        --find-links=/tmp/wheels --no-build-isolation -r /tmp/requirements.lock && \
+    /opt/venv/bin/python -m pip check && \
+    /opt/venv/bin/python -m pip uninstall -y setuptools pip
 
 FROM base AS runtime
 # Keep test dependencies, not packaging tools or their vendored libraries.
