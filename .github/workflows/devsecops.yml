@@ -10,8 +10,15 @@ on:
       - 'tests/**'
       - 'policies/**'
       - 'docker-compose.yml'
+      - 'docker-compose.emulator-candidate.yml'
       - '.github/workflows/**'
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      emulator_candidate:
+        description: 'Opt in to signed emulator 1.0.1529; default remains 1.0.1400'
+        type: boolean
+        default: false
 permissions:
   contents: read
 env:
@@ -77,7 +84,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 100
     env:
-      COMPOSE_FILE: docker-compose.yml:docker-compose.combined.yml
+      COMPOSE_FILE: ${{ inputs.emulator_candidate && 'docker-compose.yml:docker-compose.combined.yml:docker-compose.emulator-candidate.yml' || 'docker-compose.yml:docker-compose.combined.yml' }}
+      SENTINEL_EXPECTED_EMULATOR_VERSION: ${{ inputs.emulator_candidate && '1.0.1529' || '1.0.1400' }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -228,6 +236,7 @@ jobs:
             echo "::endgroup::"
           done
           python3 scripts/verify-combined-inventory.py "$RUNNER_TEMP/evidence/terraform.scan.json"
+          test "$(sed -n 's/^image_id=//p' "$RUNNER_TEMP/evidence/emulator-identity.txt")" = "$(cat "$RUNNER_TEMP/evidence/aws-emulator.image-id.txt")"
           test "$scan_failed" -eq 0
       - name: Filesystem security scan
         if: success() || failure()

@@ -1,0 +1,18 @@
+name: Emulator candidate 1.0.1529
+on:
+  push:
+    branches: [dev]
+    paths:
+      - 'docker-compose.emulator-candidate.yml'
+      - '.github/workflows/emulator-compatibility.yml'
+      - '.github/workflows/devsecops.yml'
+      - 'scripts/verify-emulator-version.sh'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate:
+    if: github.ref == 'refs/heads/dev'
+    uses: ./.github/workflows/devsecops.yml
+    with:
+      emulator_candidate: true

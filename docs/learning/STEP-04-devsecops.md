@@ -273,3 +273,11 @@ AWS Emulator 1.0.1400 · [CI 52984310243](https://github.com/SteveKO00/sentinel-
 - Debugging — Nếu API không trả 202, kiểm tra SQS/API; nếu index xuất hiện khi Worker dừng, kiểm tra isolation; nếu không hoàn tất sau restart, xem Worker health và queue. Không resend hoặc tự tạo index để test xanh.
 - Verification — [CI 52993076106](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/52993076106), SHA dd8ba5e: lock inventories và offline build PASS, OPA 54/54, E2E 12/12, apply 23, six images/SBOM PASS, recovery PASS. FS AWS-0123 x2, authorization 30/36 và aggregate FAIL. Artifact 18344875531 chỉ kiểm tra metadata. Candidate Worker downtime chưa chạy; không suy ra crash giữa transaction đã được kiểm chứng.
 - Lessons learned — Nếu 202 đã trả nhưng Worker chưa chạy, client có cần gửi lại ngay không? Không, hàng đợi giữ event; phải xác minh xử lý eventual sau restart. Không đồng nhất queue durability local và production.
+
+## 01/01/2027 — Emulator Phase B: so sánh A/B độc lập
+- Objective — Xác định candidate 1.0.1529 có sửa lỗi KMS DisableKey mà không gây regression trên 1.0.1400.
+- Fundamentals — So sánh cùng source, cùng gate và cùng provider; mỗi runner có state dùng một lần. Build OS/DB scan có thể thay đổi theo thời gian nên phải so sánh evidence thực tế, không giả định bitwise reproducibility.
+- Implementation — Reusable DevSecOps workflow nhận boolean opt-in; workflow candidate riêng gọi cùng các job. Compose override chỉ thay build arg. Xác minh RPM version, user, executable hash, SHA commit và image ID trước apply; kiểm tra image ID trùng với scan. Giữ GPG, OPA, STS, authorization, recovery, image/FS gates.
+- Debugging — Nếu RPM chưa có LTS hoặc signature không khớp, dừng; không bỏ xác minh. Nếu candidate authorization vẫn FAIL hoặc có regression, giữ baseline. Nếu S3 Control read-only probe vẫn lỗi, không đổi provider trong Phase B.
+- Verification — 53005758607 xác nhận Worker downtime recovery và dependency locking không regression; artifact 18348529482, đọc log chưa giải nén ZIP. Shell syntax, 2 positive/5 negative test doubles, YAML wrapper/override PASS; A/B CI mới chưa hoàn tất.
+- Lessons learned — Hai AWS-0123 vẫn làm aggregate đỏ, kể cả nếu DisableKey được sửa. Phân biệt compatibility, promotion và MVP acceptance; không thay security gate để làm xanh CI.

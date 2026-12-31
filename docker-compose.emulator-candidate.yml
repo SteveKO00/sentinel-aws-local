@@ -1,0 +1,6 @@
+# Explicitly opt in for the disposable CI candidate only.
+services:
+  aws-emulator:
+    build:
+      args:
+        EMULATOR_VERSION: '1.0.1529'

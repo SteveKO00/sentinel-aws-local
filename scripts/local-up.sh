@@ -22,6 +22,15 @@ chmod 644 .local/api.crt
 touch .local/api.env .local/worker.env .local/provision.env .local/ca.pem
 docker compose --profile tools build
 docker compose up -d aws-emulator
+# CI verifies the actual signed RPM version before creating any resources.
+if [ -n "${SENTINEL_EXPECTED_EMULATOR_VERSION:-}" ]; then
+  test "${GITHUB_ACTIONS:-}" = true
+  mkdir -p "$RUNNER_TEMP/evidence"
+  status=0
+  sh scripts/verify-emulator-version.sh "$SENTINEL_EXPECTED_EMULATOR_VERSION" > "$RUNNER_TEMP/evidence/emulator-identity.txt" || status=$?
+  cat "$RUNNER_TEMP/evidence/emulator-identity.txt"
+  test "$status" -eq 0
+fi
 i=0
 until docker compose exec -T aws-emulator test -s /home/emulator/.aws/emulator/9297/emulator_credentials; do
   i=$((i+1)); test "$i" -lt 60; sleep 1
