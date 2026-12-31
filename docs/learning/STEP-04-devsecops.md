@@ -200,3 +200,11 @@ Run [52122885079](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/5
 - Debugging: previous Worker probe 24/25 expected; only DenyKMSAdmin unexpected_success. No root cause claimed without new evidence.
 - Verification: previous OPA 54/54, 23 resources, E2E 12/12, six image scans PASS; FS AWS-0123 twice. Candidate CI pending.
 - Lessons: verify both authorization response and side effect; do not migrate roles or weaken gates while unresolved.
+
+## 31/12/2026 — Khi Deny không bảo vệ được khóa thử nghiệm
+- Objective — Xác minh Worker có thể thay đổi trạng thái khóa ngoài phạm vi hay không.
+- Fundamentals — Kiểm tra riêng danh tính, policy đã lưu, phản hồi API và tác động quan sát được.
+- Implementation — Provisioner thử tắt và bật lại khóa. Sau hai phiên cũ, thêm Deny trực tiếp trên role cho DisableKey và GetObject trên đúng object vừa đọc. Đọc lại policy và dùng phiên mới.
+- Debugging — CI 52926301462 trên 7fa2558 ghi nhận cả phiên thường và phiên có session Deny đều chuyển Enabled → Disabled. Nếu S3 từ chối nhưng KMS vẫn đổi trạng thái, điều tra riêng đường kiểm tra quyền KMS. Nếu cả hai thành công, kiểm tra áp dụng policy của role trước.
+- Verification — Xem worker-role-kms.json trong artifact 18316740086 cho hai phiên đầu. Đối chứng thứ ba chờ CI. Gate mới yêu cầu đủ 36 mục sau các bước quét.
+- Lessons learned — Khôi phục khóa giúp cô lập ca thử. Nó không xóa lỗi phân quyền đã xảy ra. Giữ chặn migration.

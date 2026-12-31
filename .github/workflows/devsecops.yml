@@ -237,6 +237,11 @@ jobs:
       - name: Verify disposable persistence
         if: ${{ !cancelled() && steps.e2e.outcome == 'success' }}
         run: sh scripts/check-persistence.sh
+      - name: Require Worker authorization evidence after scans
+        if: ${{ !cancelled() && steps.e2e.outcome == 'success' }}
+        run: |
+          python3 tests/integration/check_worker_evidence.py
+          python3 tests/integration/worker_evidence.py "$RUNNER_TEMP/evidence/worker-role-kms.json"
       - name: Cleanup
         if: always()
         run: sh scripts/local-down.sh

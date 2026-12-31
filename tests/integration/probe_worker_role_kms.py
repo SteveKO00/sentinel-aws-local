@@ -10,6 +10,7 @@ import boto3
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
+from worker_evidence import EXPECTED
 from bootstrap import ENDPOINT, client
 from probe_sts_roles import ACCOUNT, CA, error, identity, session_data
 
@@ -70,18 +71,7 @@ def main():
     table_arn = f"arn:aws:dynamodb:{REGION}:{ACCOUNT}:table/{table}"
     s3_scope = f"arn:aws:s3:::{bucket}/{PREFIX}*"
     results = {}
-    stages = ("CreateKeys", "ConfigureBuckets", "ConfigureTables", "CreateRole",
-              "AssumeRole", "ProvisionerS3Control", "ProvisionerDDBControl",
-              "WorkerPutObject", "WorkerHeadObject", "WorkerGetObject",
-              "WorkerReserve", "WorkerReadPending", "WorkerComplete", "WorkerReadCompleted",
-              "DenyOutsidePrefixPut", "DenyOutsidePrefixGet", "DenyOtherBucketGet",
-              "DenyDeleteObject", "DenyOtherTableGet", "DenyDeleteItem",
-              "DenyDirectEvidenceGenerateDataKey", "DenyDirectIndexGenerateDataKey",
-              "DenyDirectEvidenceDecrypt", "DenyDirectIndexDecrypt",
-              "DenyUnrelatedKeyGenerateDataKey", "DenyKMSAdmin",
-              "ProvisionerKMSAdminControl", "DenyKMSAdminState",
-              "ExplicitDenySessionIdentity", "DenyKMSAdminExplicit",
-              "DenyKMSAdminExplicitState")
+    stages = tuple(EXPECTED)
     stage = stages[0]
     try:
         key_policy = {"Version": "2012-10-17", "Statement": [{
@@ -296,6 +286,28 @@ def main():
             results["ExplicitDenySessionIdentity"] = {"status": "identity_verified"}
             admin_negative("DenyKMSAdminExplicit", "DenyKMSAdminExplicitState",
                            scoped("kms", explicit))
+
+            # A fresh session under a read-back role policy isolates session
+            # policy support. The same archive was readable before the deny.
+            restricted = {"Version": policy["Version"], "Statement": [
+                *policy["Statement"],
+                {"Effect": "Deny", "Action": "kms:DisableKey", "Resource": admin_key},
+                {"Effect": "Deny", "Action": "s3:GetObject",
+                 "Resource": f"arn:aws:s3:::{bucket}/{archive}"},
+            ]}
+            iam.put_role_policy(RoleName=role, PolicyName="worker-scoped",
+                                PolicyDocument=json.dumps(restricted))
+            require(iam.get_role_policy(RoleName=role, PolicyName="worker-scoped")[
+                "PolicyDocument"] == restricted)
+            results["RoleDenyPolicy"] = {"status": "configuration_verified"}
+            denied = session_data(issuer_sts.assume_role(
+                RoleArn=role_arn, RoleSessionName="worker-role-deny", DurationSeconds=900))
+            require(denied["AccessKeyId"] not in (creds["AccessKeyId"], explicit["AccessKeyId"]))
+            require(identity(scoped("sts", denied), role, "worker-role-deny"))
+            results["RoleDenyIdentity"] = {"status": "identity_verified"}
+            check(results, "DenyRoleGetObject",
+                  lambda: read_s3(scoped("s3", denied), bucket, archive), denied=True)
+            admin_negative("DenyKMSAdminRole", "DenyKMSAdminRoleState", scoped("kms", denied))
     except (ClientError, BotoCoreError) as exc:
         results["setup_or_control_error"] = error(exc)
     except (RuntimeError, KeyError, TypeError, ValueError):
