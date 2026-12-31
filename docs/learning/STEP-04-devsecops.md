@@ -208,3 +208,23 @@ Run [52122885079](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/5
 - Debugging — CI 52926301462 trên 7fa2558 ghi nhận cả phiên thường và phiên có session Deny đều chuyển Enabled → Disabled. Nếu S3 từ chối nhưng KMS vẫn đổi trạng thái, điều tra riêng đường kiểm tra quyền KMS. Nếu cả hai thành công, kiểm tra áp dụng policy của role trước.
 - Verification — Xem worker-role-kms.json trong artifact 18316740086 cho hai phiên đầu. Đối chứng thứ ba chờ CI. Gate mới yêu cầu đủ 36 mục sau các bước quét.
 - Lessons learned — Khôi phục khóa giúp cô lập ca thử. Nó không xóa lỗi phân quyền đã xảy ra. Giữ chặn migration.
+
+## 31/12/2026 — KMS authorization negative tests — run 52935285484
+
+### 01 Objective
+Xác minh quyền quản trị khóa không thuộc Worker role; giữ nguyên gate khi kiểm thử thất bại.
+
+### 02 Fundamentals
+Implicit deny là không có Allow phù hợp. Explicit deny là điều khoản từ chối rõ ràng. Policy readback chỉ chứng minh cấu hình tồn tại; kiểm tra trạng thái tài nguyên trước/sau mới phân biệt API no-op với mutation thật. Emulator không chứng minh IAM enforcement AWS.
+
+### 03 Implementation
+Không sửa runtime trong lượt này. Đọc kết quả probe và late evidence gate từ [SHA 44e1617](https://github.com/SteveKO00/sentinel-aws-local/commit/44e16179dacaff15128a8a2d2197295d3c03eab6); lưu nhật ký STATE/TASKS/learning. Giữ nguyên 36 yêu cầu kiểm chứng.
+
+### 04 Debugging
+Ba ca DisableKey đều unexpected_success và Enabled -> Disabled. S3 GetObject với role Deny bị từ chối, control provisioner thành công, role identity/policy readback đạt. Bằng chứng nghiêng về giới hạn xử lý quyền KMS của emulator; nguyên nhân bên trong chưa xác minh. Không thêm Deny lặp lại để làm xanh CI, không bỏ gate.
+
+### 05 Verification
+[CI 52935285484](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/52935285484), [regression 52935285546](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/52935285546). OPA 54/54; Terraform 23; E2E 12/12; sáu image scans/SBOM PASS; FS FAIL AWS-0123 x2; authorization 30/36 expected, gate FAIL. Log đã đọc, artifact 18319022507 chưa giải nén. Chưa nghiệm thu role, log delivery hay MVP.
+
+### 06 Lessons learned
+Hỏi: Policy có Explicit Deny và readback đúng, có thể kết luận API bị chặn không? Đáp: Không; phải kiểm tra response và hậu quả thực tế. S3 control PASS không chứng minh KMS admin authorization. [AWS security limitations](https://docs.aws.amazon.com/emulator/latest/userguide/security.html). Tiếp tục P2 recovery/replay độc lập, giữ P1 blocked. Đồng bộ Notion pending readback.
