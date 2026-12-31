@@ -264,3 +264,12 @@ AWS Emulator 1.0.1400 · [CI 52984310243](https://github.com/SteveKO00/sentinel-
 - Debugging — Khi thiếu wheel, kiểm tra phiên bản Python, nền tảng musllinux hoặc manylinux và các dependency của extras. Giữ chế độ cài offline khi sửa lock.
 - Verification — Năm danh sách khớp log cài đặt ở f7a2ca8. Cần xem CI mới để xác nhận build. Chưa kiểm tra hash bằng danh sách chuẩn.
 - Lessons learned — Phân biệt danh sách đã cài ở một lần chạy với ràng buộc áp dụng cho lần build kế tiếp.
+
+
+## 01/01/2027 — Offline build verified; gián đoạn Worker trước khi nhận event
+- Objective — Kiểm tra API vẫn nhận event khi Worker dừng và dữ liệu được xử lý sau khi khởi động lại, không gửi lại.
+- Fundamentals — Queue decoupling tách tốc độ và vòng đời producer/consumer. HTTP 202 xác nhận SQS nhận bản tin, không phải evidence đã lưu. Outage trước khi consume khác crash sau khi ghi S3.
+- Implementation — Thêm tests/integration/probe_worker_restart.py và một bước devsecops.yml trước persistence; CI stop Worker, kiểm tra container không chạy, gửi HTTPS/JWT event ngẫu nhiên, xác minh index chưa có; start lại Worker, đợi COMPLETED, kiểm chứng bytes, SHA-256, metadata và SSE-KMS. Hai JSON chỉ lưu trạng thái; không ghi JWT, payload hay credential.
+- Debugging — Nếu API không trả 202, kiểm tra SQS/API; nếu index xuất hiện khi Worker dừng, kiểm tra isolation; nếu không hoàn tất sau restart, xem Worker health và queue. Không resend hoặc tự tạo index để test xanh.
+- Verification — [CI 52993076106](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/52993076106), SHA dd8ba5e: lock inventories và offline build PASS, OPA 54/54, E2E 12/12, apply 23, six images/SBOM PASS, recovery PASS. FS AWS-0123 x2, authorization 30/36 và aggregate FAIL. Artifact 18344875531 chỉ kiểm tra metadata. Candidate Worker downtime chưa chạy; không suy ra crash giữa transaction đã được kiểm chứng.
+- Lessons learned — Nếu 202 đã trả nhưng Worker chưa chạy, client có cần gửi lại ngay không? Không, hàng đợi giữ event; phải xác minh xử lý eventual sau restart. Không đồng nhất queue durability local và production.

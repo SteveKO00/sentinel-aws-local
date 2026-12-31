@@ -255,6 +255,31 @@ jobs:
           docker compose run --rm --user "$(id -u):$(id -g)" -e SENTINEL_DISPOSABLE_CI integration python /tests/probe_kms_recovery.py > "$RUNNER_TEMP/evidence/kms-recovery.json" || status=$?
           cat "$RUNNER_TEMP/evidence/kms-recovery.json"
           exit "$status"
+      - name: Verify queued event survives Worker downtime
+        if: ${{ !cancelled() && steps.e2e.outcome == 'success' }}
+        timeout-minutes: 5
+        env:
+          SENTINEL_DISPOSABLE_CI: "1"
+        run: |
+          test "$GITHUB_ACTIONS" = true
+          mkdir -p "$RUNNER_TEMP/evidence"
+          worker="$(docker compose ps -q evidence-worker)"
+          test -n "$worker"
+          eid="restart-$(python3 -c 'import uuid; print(uuid.uuid4().hex)')"
+          docker compose stop -t 15 evidence-worker
+          trap 'docker compose start evidence-worker >/dev/null' EXIT
+          test "$(docker inspect --format '{{.State.Running}}' "$worker")" = false
+          status=0
+          docker compose run --rm --user "$(id -u):$(id -g)" -e SENTINEL_DISPOSABLE_CI integration python /tests/probe_worker_restart.py submit "$eid" > "$RUNNER_TEMP/evidence/worker-downtime-submit.json" || status=$?
+          cat "$RUNNER_TEMP/evidence/worker-downtime-submit.json"
+          test "$status" -eq 0
+          test "$(docker inspect --format '{{.State.Running}}' "$worker")" = false
+          docker compose start evidence-worker
+          trap - EXIT
+          status=0
+          docker compose run --rm --user "$(id -u):$(id -g)" -e SENTINEL_DISPOSABLE_CI integration python /tests/probe_worker_restart.py verify "$eid" > "$RUNNER_TEMP/evidence/worker-downtime-verify.json" || status=$?
+          cat "$RUNNER_TEMP/evidence/worker-downtime-verify.json"
+          exit "$status"
       - name: Verify disposable persistence
         if: ${{ !cancelled() && steps.e2e.outcome == 'success' }}
         run: sh scripts/check-persistence.sh

@@ -35,7 +35,7 @@ Scope: infra/terraform/, scripts/, docker-compose.yml, tests/integration/, hư�
 Scope: .github/workflows/, policies/opa/, tests/security/, tests/e2e/, docs/threat-model.md, STATE.
 - [ ] Actions Ruff/Pytest/Bandit/Gitleaks/Trivy/SBOM/Terraform/OPA.
 - [ ] OPA least privilege, public access; positive/negative tests.
-- [ ] Khóa dependency Python — đối chiếu năm tệp lock và cài từ wheel cục bộ, chờ CI. Còn xác minh hash và gói hệ điều hành.
+- [ ] Khóa dependency Python — năm tệp lock, cài từ wheel cục bộ và scan đã PASS CI 52993076106. Còn xác minh hash tin cậy và gói hệ điều hành.
 - [ ] E2E emulator CI, không AWS credential thật; pin dependencies/actions; scan report.
 **Done:** pipeline xanh baseline; policy violation bị chặn trong test; E2E pass; SBOM/report truy xuất được; required checks/branch protection nếu có quyền, nếu không ghi blocker. PR dev → main chỉ sau review và người dùng duyệt.
 
@@ -44,7 +44,7 @@ Scope: .github/workflows/, policies/opa/, tests/security/, tests/e2e/, docs/thre
 - [x] P0 — Kiểm chứng bản vá Terraform CLI/provider và quét lại đủ sáu image. Combined image verified in 52261345460 (36 OPA, 17 resources, 12 E2E, 0 HIGH/CRITICAL across six images); S3 Control compatibility limitation remains documented separately. Local default still baseline.
 - [x] P0 — Lập bảng tương thích STS, KMS, S3 Logging cho AWS Emulator 1.0.1400. Xem [Learning Journal](learning/STEP-04-devsecops.md#compatibility-1400). Các ca không đạt vẫn chặn nghiệm thu tương ứng.
 - [ ] P1 — CI 52984310243 xác minh 28/28 STS và 5/5 kiểm tra refresh, thu hồi issuer sau bootstrap trên danh tính tạm. Worker 30/36. Cả ba phiên vẫn tắt được khóa. Giữ chặn chuyển runtime sang IAM Roles và giữ nguyên hai AWS-0123 cho đến khi có biện pháp đạt tiêu chí.
-- [ ] P2 — Thử KMS cho S3 (disposable SSE-KMS verified in 52142995709; Terraform/IAM/OPA verified in 52200787713; AWS-0132 cleared), sau đó đánh giá DynamoDB (disposable KMS probe verified in 52217881190; Terraform/OPA candidate regressed E2E in 52220113356; rollback and worker baseline diagnostic PASS in 52221741773; A/B verified AccessDeniedException in 52223528101; scoped index KMS fix verified in 52233987425, AWS-0025 cleared). Kiểm tra log, phục hồi và replay riêng. CI 52977527718 xác minh ngắt khóa evidence, PENDING → DLQ → replay và đối soát S3/index. Log delivery và các ca lỗi khác vẫn mở.
+- [ ] P2 — Thử KMS cho S3 (disposable SSE-KMS verified in 52142995709; Terraform/IAM/OPA verified in 52200787713; AWS-0132 cleared), sau đó đánh giá DynamoDB (disposable KMS probe verified in 52217881190; Terraform/OPA candidate regressed E2E in 52220113356; rollback and worker baseline diagnostic PASS in 52221741773; A/B verified AccessDeniedException in 52223528101; scoped index KMS fix verified in 52233987425, AWS-0025 cleared). Kiểm tra log, phục hồi và replay riêng. CI 52977527718 xác minh ngắt khóa evidence, PENDING → DLQ → replay và đối soát S3/index. Log delivery và các ca lỗi khác vẫn mở. Candidate gián đoạn Worker trước khi nhận message: API 202 khi Worker dừng, restart không gửi lại, đối soát S3/index; chờ CI.
 - [ ] Đối chiếu tất cả phát hiện với CI. Giữ Bước 4 mở nếu gate chưa đạt, kể cả khi emulator thiếu API.
 
 ## Lộ trình mở rộng sau MVP
