@@ -236,3 +236,11 @@ Hỏi: Policy có Explicit Deny và readback đúng, có thể kết luận API 
 - Debugging — Nếu đã COMPLETED trong lúc khóa tắt, kiểm tra khả năng mô phỏng SSE-KMS. Nếu không thấy đúng bản tin, kiểm tra redrive và thời gian chờ. Không xóa bản tin khác.
 - Verification — Xem kms-recovery.json, đối chiếu stage, restored, pending_and_dlq và archive_verified. Chờ CI. Chỉ xóa receipt sau khi so khớp nội dung, SHA-256, metadata, khóa và index.
 - Lessons learned — CI 52935285484 thất bại ở quyền DisableKey và AWS-0123. Kết quả recovery độc lập với hai lỗi đó.
+
+## 31/12/2026 — Cấp lại phiên khi bootstrap đã thoát
+- Objective — Chứng minh mỗi client chỉ cần nguồn cấp phiên của chính nó.
+- Fundamentals — Thu hồi khóa issuer ngăn xin phiên mới. Phiên STS đã cấp có thời hạn riêng.
+- Implementation — Tách hai container tạm, mỗi container chỉ nhận CA và một tệp nguồn đọc riêng trên tmpfs. Kiểm tra đúng role, từ chối role khác, buộc SDK refresh với hạn STS gốc. Xóa khóa thử nghiệm rồi kiểm tra lại yêu cầu cấp phiên.
+- Debugging — Trước đây một số kết quả bất thường chỉ được ghi JSON. Bây giờ thiếu mục hoặc sai kết quả đều làm bước STS thất bại. Lỗi chữ ký không thay thế AccessDenied khi kiểm tra sai quyền.
+- Verification — CI 52977527718 trên f3a942c có 28 kết quả STS đúng và phục hồi qua DLQ thành công. Đối chiếu năm dòng issuer-lifecycle.jsonl ở run kế tiếp. Chưa xác nhận phép thử mới.
+- Lessons learned — Chỉ chấp nhận kết quả theo phạm vi đã đo. Ba lần DisableKey vẫn thành công ngoài dự kiến và hai AWS-0123 vẫn mở.

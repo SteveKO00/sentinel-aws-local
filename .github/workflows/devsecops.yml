@@ -116,12 +116,7 @@ jobs:
         if: ${{ !cancelled() && steps.e2e.outcome == 'success' }}
         env:
           SENTINEL_DISPOSABLE_CI: "1"
-        run: |
-          mkdir -p "$RUNNER_TEMP/evidence"
-          status=0
-          docker compose run --rm --user "$(id -u):$(id -g)" -e SENTINEL_DISPOSABLE_CI integration python /tests/probe_sts_roles.py > "$RUNNER_TEMP/evidence/sts-roles.json" || status=$?
-          cat "$RUNNER_TEMP/evidence/sts-roles.json"
-          exit "$status"
+        run: sh scripts/check-issuer-lifecycle.sh
       - name: Disposable Worker role storage and KMS authorization (P1)
         if: ${{ !cancelled() && steps.e2e.outcome == 'success' }}
         env:
@@ -175,6 +170,7 @@ jobs:
           docker compose run --rm --user "$(id -u):$(id -g)" integration python /tests/probe_worker_index.py > "$RUNNER_TEMP/evidence/worker-index.json"
           cat "$RUNNER_TEMP/evidence/worker-index.json"
       - name: Verify service health checks
+        if: ${{ !cancelled() && steps.e2e.outcome == 'success' }}
         run: |
           for service in aws-emulator ingestion-api evidence-worker; do
             container="$(docker compose ps -q "$service")"
@@ -187,12 +183,14 @@ jobs:
             test "$status" = healthy
           done
       - name: Verify tool health commands
+        if: ${{ !cancelled() && steps.e2e.outcome == 'success' }}
         run: |
           docker run --rm --network none --entrypoint sh sentinel-local-terraform -c 'terraform version >/dev/null && terraform validate -no-color >/dev/null'
           for service in integration bootstrap; do
             docker run --rm --network none --entrypoint python "sentinel-local-$service" -c "import boto3, jwt, pytest, pathlib; assert pathlib.Path('/tests/test_local.py').is_file(); assert pathlib.Path('/tests/bootstrap.py').is_file()"
           done
       - name: Scan exact runtime images and produce SBOM
+        if: ${{ !cancelled() && steps.e2e.outcome == 'success' }}
         run: |
           mkdir -p "$RUNNER_TEMP/evidence"
           scan_failed=0

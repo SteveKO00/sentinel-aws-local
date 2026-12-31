@@ -70,6 +70,38 @@ def session_data(response):
     return c
 
 
+def verified(results):
+    expected = {
+        "CreateDisposableQueue": "configuration_verified",
+        "CreateIdentities": "configuration_verified",
+        "CreateIssuerKeys": "api_success",
+        "IssuerIdentity": "identity_verified",
+        "RolePermissions": "configuration_verified",
+        "RoleQueueRoundtrip": "roundtrip_verified",
+        "ApiReceiveDenied": "rejected",
+        "WorkerSendDenied": "rejected",
+    }
+    scoped_status = {
+        "AssumeRole": "temporary_credentials_verified",
+        "SessionIdentity": "identity_verified",
+        "MissingToken": "rejected",
+        "WrongToken": "rejected",
+        "CrossRole": "rejected",
+        "Reissue": "new_session_verified",
+        "SDKRefresh": "sdk_refresh_verified",
+        "SDKRefreshFailure": "sdk_fail_closed_verified",
+        "ServerExpiration": "rejected",
+        "PostExpiryReissue": "new_session_verified",
+    }
+    for kind in ("api", "worker"):
+        expected.update({f"{key}_{kind}": status for key, status in scoped_status.items()})
+    if {name: value.get("status") for name, value in results.items()} != expected:
+        return False
+    # Invalid signatures or missing credentials cannot prove authorization.
+    return all(results[name].get("code") in {"AccessDenied", "AccessDeniedException"}
+               for name in ("CrossRole_api", "CrossRole_worker", "ApiReceiveDenied", "WorkerSendDenied"))
+
+
 def main():
     if os.environ.get("SENTINEL_DISPOSABLE_CI") != "1":
         raise RuntimeError("Disposable CI required")
@@ -121,8 +153,8 @@ def main():
                 raise RuntimeError("Role permissions mismatch")
         results[stage] = {"status": "configuration_verified"}
         stage = "CreateIssuerKeys"
-        issuers = {k: scoped("sts", iam.create_access_key(UserName=users[k])["AccessKey"])
-                   for k in names}
+        sources = {k: iam.create_access_key(UserName=users[k])["AccessKey"] for k in names}
+        issuers = {k: scoped("sts", key) for k, key in sources.items()}
         results[stage] = {"status": "api_success"}
         stage = "IssuerIdentity"
         for k, sts in issuers.items():
@@ -236,13 +268,26 @@ def main():
                     scoped("sts", c), names[k], "post-expiry"):
                 raise RuntimeError("Post-expiry reissue mismatch")
             results[stage] = {"status": "new_session_verified"}
+
+        if not verified(results):
+            raise SystemExit(1)
+        if os.environ.get("SENTINEL_HANDOFF") == "1":
+            # Dedicated runner tmpfs outside the checkout, runtime and artifacts.
+            if os.getuid() == 0 or os.stat("/handoff").st_uid != os.getuid():
+                raise RuntimeError("Private handoff required")
+            for kind, source in sources.items():
+                data = {k: source[k] for k in ("AccessKeyId", "SecretAccessKey")}
+                fd = os.open("/handoff/" + kind, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+                with os.fdopen(fd, "w") as stream:
+                    json.dump(dict(data, role=names[kind]), stream)
     except (ClientError, BotoCoreError) as exc:
         results[stage] = error(exc)
+        raise SystemExit(1) from None
     except (RuntimeError, KeyError, TypeError, ValueError):
         results[stage] = {"status": "verification_failed"}
         raise RuntimeError("STS probe verification failed") from None
     finally:
-        # No tokens, keys, raw responses or role/session IDs leave the process.
+        # No credentials, raw responses or role/session IDs in evidence.
         for key in ("CreateDisposableQueue", "CreateIdentities", "RolePermissions", "CreateIssuerKeys", "IssuerIdentity",
                     "AssumeRole_api", "AssumeRole_worker", "SessionIdentity_api",
                     "SessionIdentity_worker", "MissingToken_api", "MissingToken_worker",
