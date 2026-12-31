@@ -78,7 +78,10 @@ def main():
               "DenyDeleteObject", "DenyOtherTableGet", "DenyDeleteItem",
               "DenyDirectEvidenceGenerateDataKey", "DenyDirectIndexGenerateDataKey",
               "DenyDirectEvidenceDecrypt", "DenyDirectIndexDecrypt",
-              "DenyUnrelatedKeyGenerateDataKey", "DenyKMSAdmin")
+              "DenyUnrelatedKeyGenerateDataKey", "DenyKMSAdmin",
+              "ProvisionerKMSAdminControl", "DenyKMSAdminState",
+              "ExplicitDenySessionIdentity", "DenyKMSAdminExplicit",
+              "DenyKMSAdminExplicitState")
     stage = stages[0]
     try:
         key_policy = {"Version": "2012-10-17", "Statement": [{
@@ -241,9 +244,58 @@ def main():
                 CiphertextBlob=ciphertexts["index"], EncryptionContext=contexts["index"])),
             ("DenyUnrelatedKeyGenerateDataKey", lambda: wkms.generate_data_key(
                 KeyId=keys["unrelated"], KeySpec="AES_256", EncryptionContext=contexts["evidence"])),
-            ("DenyKMSAdmin", lambda: wkms.disable_key(KeyId=keys["unrelated"])),
         ):
             check(results, name, op, denied=True)
+
+        # Isolate administrative authorization from data-plane authorization.
+        # Only the randomly created, unrelated probe key is ever modified.
+        admin_key = keys["unrelated"]
+
+        def key_state():
+            meta = kms.describe_key(KeyId=admin_key)["KeyMetadata"]
+            require(meta["Arn"] == admin_key)
+            require(meta["KeyState"] in {"Enabled", "Disabled"})
+            require(meta["Enabled"] == (meta["KeyState"] == "Enabled"))
+            return meta["KeyState"]
+
+        def restore_key():
+            if key_state() == "Disabled":
+                kms.enable_key(KeyId=admin_key)
+            require(key_state() == "Enabled")
+
+        def admin_control():
+            require(key_state() == "Enabled")
+            try:
+                kms.disable_key(KeyId=admin_key)
+                require(key_state() == "Disabled")
+            finally:
+                restore_key()
+
+        def admin_negative(name, state_name, caller):
+            require(key_state() == "Enabled")
+            try:
+                check(results, name, lambda: caller.disable_key(KeyId=admin_key), denied=True)
+                state = key_state()
+                results[state_name] = {
+                    "status": "verified" if state == "Enabled" else "unexpected_mutation",
+                    "before": "Enabled", "after": state,
+                }
+            finally:
+                restore_key()
+
+        if check(results, "ProvisionerKMSAdminControl", admin_control):
+            admin_negative("DenyKMSAdmin", "DenyKMSAdminState", wkms)
+            # A separate session with an explicit session-policy deny for the
+            # same operation. No additional permissions are granted.
+            session_policy = {"Version": "2012-10-17", "Statement": [{
+                "Effect": "Deny", "Action": "kms:DisableKey", "Resource": admin_key}]}
+            explicit = session_data(issuer_sts.assume_role(
+                RoleArn=role_arn, RoleSessionName="worker-admin-deny",
+                DurationSeconds=900, Policy=json.dumps(session_policy)))
+            require(identity(scoped("sts", explicit), role, "worker-admin-deny"))
+            results["ExplicitDenySessionIdentity"] = {"status": "identity_verified"}
+            admin_negative("DenyKMSAdminExplicit", "DenyKMSAdminExplicitState",
+                           scoped("kms", explicit))
     except (ClientError, BotoCoreError) as exc:
         results["setup_or_control_error"] = error(exc)
     except (RuntimeError, KeyError, TypeError, ValueError):
