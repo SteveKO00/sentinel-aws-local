@@ -6,17 +6,20 @@ WORKDIR /build
 COPY pyproject.toml ./
 COPY src/ ./src/
 COPY requirements.lock /tmp/requirements.lock
+COPY requirements-build.lock /tmp/requirements-build.lock
 # Only wheels listed in the lock may be fetched. Resolve the full dependency
 # graph offline, including requested extras. Leave wheels in the build stage.
 RUN python -m venv /opt/venv && \
     /opt/venv/bin/python -m pip download --no-cache-dir --only-binary=:all: --no-deps \
-        --dest /tmp/tools pip==26.3.1 setuptools==84.2.1 && \
-    /opt/venv/bin/python -m pip install --no-index --no-cache-dir --upgrade /tmp/tools/*.whl && \
+        --require-hashes --dest /tmp/tools -r /tmp/requirements-build.lock && \
+    /opt/venv/bin/python -m pip install --no-index --no-cache-dir --force-reinstall --require-hashes --only-binary=:all: --find-links=/tmp/tools -r /tmp/requirements-build.lock && \
     /opt/venv/bin/python -m pip download --no-cache-dir --only-binary=:all: --no-deps \
-        --dest /tmp/wheels -r /tmp/requirements.lock && \
+        --require-hashes --dest /tmp/wheels -r /tmp/requirements.lock && \
     sha256sum /tmp/tools/*.whl /tmp/wheels/*.whl
 RUN --network=none /opt/venv/bin/python -m pip install --no-cache-dir --no-index \
-        --find-links=/tmp/wheels --no-build-isolation -r /tmp/requirements.lock . && \
+        --find-links=/tmp/wheels --require-hashes --only-binary=:all: -r /tmp/requirements.lock && \
+    /opt/venv/bin/python -m pip install --no-index --no-deps --no-build-isolation . && \
+    /opt/venv/bin/python -m pip install --dry-run --no-index --no-build-isolation . && \
     /opt/venv/bin/python -m pip check && \
     /opt/venv/bin/python -m pip uninstall -y setuptools pip
 

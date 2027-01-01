@@ -43,14 +43,17 @@ jobs:
         working-directory: services/${{ matrix.service }}
         run: |
           python ../../scripts/check-python-locks.py
+          python ../../scripts/verify-python-wheel-provenance.py
           python -m venv "$RUNNER_TEMP/quality"
           . "$RUNNER_TEMP/quality/bin/activate"
           echo "$VIRTUAL_ENV/bin" >> "$GITHUB_PATH"
-          python -m pip download --only-binary=:all: --no-deps -d "$RUNNER_TEMP/tools" pip==26.3.1 setuptools==84.2.1
-          python -m pip install --no-index --upgrade "$RUNNER_TEMP/tools/"*.whl
-          python -m pip download --only-binary=:all: --no-deps -d "$RUNNER_TEMP/wheels" -r requirements-dev.lock
-          sha256sum "$RUNNER_TEMP/tools/"*.whl "$RUNNER_TEMP/wheels/"*.whl
-          python -m pip install --no-index --find-links="$RUNNER_TEMP/wheels" --no-build-isolation -r requirements-dev.lock '.[dev]'
+          python -m pip download --no-cache-dir --only-binary=:all: --no-deps --require-hashes -d "$RUNNER_TEMP/tools" -r requirements-build.lock
+          python -m pip install --no-index --force-reinstall --require-hashes --only-binary=:all: --find-links="$RUNNER_TEMP/tools" -r requirements-build.lock
+          python -m pip download --no-cache-dir --only-binary=:all: --no-deps --require-hashes -d "$RUNNER_TEMP/wheels" -r requirements-dev.lock
+          python ../../scripts/test-wheel-tamper.py "$RUNNER_TEMP/wheels"
+          python -m pip install --no-index --require-hashes --only-binary=:all: --find-links="$RUNNER_TEMP/wheels" -r requirements-dev.lock
+          python -m pip install --no-index --no-deps --no-build-isolation '.[dev]'
+          python -m pip install --dry-run --no-index --no-build-isolation '.[dev]'
           python -m pip check
       - name: Lint and format
         working-directory: services/${{ matrix.service }}
@@ -94,6 +97,7 @@ jobs:
         run: |
           python3 scripts/test-python-locks.py
           python3 scripts/check-python-locks.py
+          python3 scripts/verify-python-wheel-provenance.py
       - name: Install verified OPA
         run: |
           curl -fsSL https://github.com/open-policy-agent/opa/releases/download/v1.23.3/opa_linux_amd64_static -o "$RUNNER_TEMP/opa"

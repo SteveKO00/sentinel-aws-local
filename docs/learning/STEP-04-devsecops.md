@@ -289,3 +289,11 @@ AWS Emulator 1.0.1400 · [CI 52984310243](https://github.com/SteveKO00/sentinel-
 - Debugging — Both Worker JSON reports are identical (30/36); all three denied DisableKey attempts mutate the key. Both S3 Control read-only SDK probes return EndpointConnectionError. No evidence of candidate wiring failure, no redundant deny variants or downgrade of TLS verification.
 - Verification — A 53058737819 artifact 18370826153, B 53058737951 artifact 18370886182. OPA 54/54, apply 23/23, E2E 12/12, STS 28/28, issuer lifecycle, image scans/SBOM, index KMS, logging configuration and both recovery experiments pass; AWS-0123 x2 and Worker authorization fail both. Read job logs, artifact ZIP not independently unpacked.
 - Lessons learned — Completed experiment does not imply candidate accepted. Keep baseline, no promotion; continue only independent approved work and upstream remediation. Do not assert production IAM enforcement from emulator behavior.
+
+## 01/01/2027 — Wheel hash pinning
+- Objective — Reject package bytes that do not match reviewed SHA-256 pins, without changing versions.
+- Fundamentals — Exact versions alone do not identify wheel bytes. Different platform wheels need distinct hashes. PyPI metadata cross-check is not a publisher signature or independent attestation.
+- Implementation — Commit observed 58 wheel hashes, verify each against non-yanked official release metadata, use require-hashes for downloads and offline installs, pin pip/setuptools, install local project separately with no-deps and check offline dependency resolution. Keep network isolation and all security gates.
+- Debugging — If metadata differs or a platform wheel is absent, stop and review; never replace hashes automatically to make CI green. Clean versus tampered wheel must differ only in bytes, not filename.
+- Verification — A/B prior runs supplied wheel hashes. Candidate CI must verify PyPI metadata, clean wheel acceptance, tamper rejection, Docker offline installation, E2E and all gates. No claim of completed verification before evidence.
+- Lessons learned — Hash pinning constrains artifact integrity, not package trustworthiness; OS packages and upstream emulator blockers remain separate.
