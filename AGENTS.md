@@ -6,6 +6,7 @@
 - Repository SteveKO00/sentinel-aws-local; chỉ phát triển và commit trên dev. Không push main, không force push. Merge dev → main bằng PR chỉ sau khi MVP hoàn tất, security gates đạt và người dùng duyệt.
 - Chỉ thực hiện bước được giao; đổi kiến trúc phải đề xuất ADR mới và xin duyệt.
 - Mỗi bước có test, kết quả kiểm tra thực tế và cập nhật STATE.md; không đánh dấu Done khi chưa đạt tiêu chí.
+- OS package supply chain: đọc [kế hoạch và handoff](docs/STEP04-os-package-locking-plan.md) trước khi sửa Dockerfile/lock; chỉ tiến tới mốc tiếp theo sau khi kiểm chứng bằng CI. Observed inventory không phải approved input lock.
 - Monorepo, hai service triển khai độc lập; chỉ chia sẻ hợp đồng, không chia sẻ business logic.
 
 ## Stack và ownership
