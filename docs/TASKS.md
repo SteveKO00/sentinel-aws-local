@@ -35,7 +35,7 @@ Scope: infra/terraform/, scripts/, docker-compose.yml, tests/integration/, hư�
 Scope: .github/workflows/, policies/opa/, tests/security/, tests/e2e/, docs/threat-model.md, STATE.
 - [ ] Actions Ruff/Pytest/Bandit/Gitleaks/Trivy/SBOM/Terraform/OPA.
 - [ ] OPA least privilege, public access; positive/negative tests.
-- [ ] Khóa dependency Python — năm tệp lock, cài từ wheel cục bộ và scan đã PASS CI 52993076106. 58/58 wheel hashes verified against PyPI, require-hashes tamper rejection and quality installs PASS in 53083664885. Docker build context regression fixed by exact build-lock allowlist exceptions; new offline build CI pending. OS package locking remains open.
+- [ ] Khóa dependency Python — năm tệp lock, cài từ wheel cục bộ và scan đã PASS CI 52993076106. 58/58 wheel hashes verified against PyPI, require-hashes tamper rejection, offline Docker builds, six image scans/SBOM and E2E PASS in 53084349389 on 4def244; STEP 01/02 53084349439/53084349443 PASS. Python hash locking accepted; OS package locking remains open.
 - [ ] E2E emulator CI, không AWS credential thật; pin dependencies/actions; scan report.
 **Done:** pipeline xanh baseline; policy violation bị chặn trong test; E2E pass; SBOM/report truy xuất được; required checks/branch protection nếu có quyền, nếu không ghi blocker. PR dev → main chỉ sau review và người dùng duyệt.
 
