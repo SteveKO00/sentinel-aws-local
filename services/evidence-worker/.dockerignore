@@ -1,6 +1,7 @@
 *
 !pyproject.toml
 !requirements.lock
+!requirements-build.lock
 !Dockerfile
 !src/
 !src/**
