@@ -281,3 +281,11 @@ AWS Emulator 1.0.1400 · [CI 52984310243](https://github.com/SteveKO00/sentinel-
 - Debugging — Nếu RPM chưa có LTS hoặc signature không khớp, dừng; không bỏ xác minh. Nếu candidate authorization vẫn FAIL hoặc có regression, giữ baseline. Nếu S3 Control read-only probe vẫn lỗi, không đổi provider trong Phase B.
 - Verification — 53005758607 xác nhận Worker downtime recovery và dependency locking không regression; artifact 18348529482, đọc log chưa giải nén ZIP. Shell syntax, 2 positive/5 negative test doubles, YAML wrapper/override PASS; A/B CI mới chưa hoàn tất.
 - Lessons learned — Hai AWS-0123 vẫn làm aggregate đỏ, kể cả nếu DisableKey được sửa. Phân biệt compatibility, promotion và MVP acceptance; không thay security gate để làm xanh CI.
+
+## 01/01/2027 — Phase B A/B evidence and decision
+- Objective — Determine if 1.0.1529 remedies the KMS administrative authorization gap without regression.
+- Fundamentals — Build identity and functional compatibility are distinct from authorization; identical failures on two versions are evidence, not a successful security gate.
+- Implementation — Same source SHA 156299e5; independently verify actual signed RPM, executable hash, image ID and scan identity on both CI paths.
+- Debugging — Both Worker JSON reports are identical (30/36); all three denied DisableKey attempts mutate the key. Both S3 Control read-only SDK probes return EndpointConnectionError. No evidence of candidate wiring failure, no redundant deny variants or downgrade of TLS verification.
+- Verification — A 53058737819 artifact 18370826153, B 53058737951 artifact 18370886182. OPA 54/54, apply 23/23, E2E 12/12, STS 28/28, issuer lifecycle, image scans/SBOM, index KMS, logging configuration and both recovery experiments pass; AWS-0123 x2 and Worker authorization fail both. Read job logs, artifact ZIP not independently unpacked.
+- Lessons learned — Completed experiment does not imply candidate accepted. Keep baseline, no promotion; continue only independent approved work and upstream remediation. Do not assert production IAM enforcement from emulator behavior.
