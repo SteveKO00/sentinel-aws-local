@@ -19,6 +19,7 @@ docker run --rm --platform linux/amd64 --user "$(id -u):$(id -g)" \
   --read-only --cap-drop ALL --security-opt no-new-privileges \
   --pids-limit 128 --memory 2g --cpus 2 \
   --tmpfs /tmp:rw,nosuid,nodev,noexec,size=128m \
+  --tmpfs /var/tmp:rw,nosuid,nodev,noexec,size=128m \
   -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 -e PYTHONNOUSERSITE=1 \
   -e SENTINEL_OS_ACQUISITION=1 -e AWS_EC2_METADATA_DISABLED=true \
   -v "$PWD/scripts/al2023_acquisition.py:/collector.py:ro" \

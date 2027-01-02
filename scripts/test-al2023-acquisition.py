@@ -141,6 +141,17 @@ class AcquisitionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'duplicate metadata'):
             a.metadata_record(xml, 'primary')
 
+    def test_wrapper_preserves_rootless_isolation_and_dnf_tmpfs(self):
+        wrapper = Path(__file__).with_name('check-al2023-acquisition.sh').read_text()
+        for mount in ('/tmp:rw,nosuid,nodev,noexec,size=128m',
+                      '/var/tmp:rw,nosuid,nodev,noexec,size=128m'):
+            self.assertEqual(wrapper.count('--tmpfs ' + mount), 1)
+        for flag in ('--read-only', '--cap-drop ALL', '--security-opt no-new-privileges',
+                     '--user "$(id -u):$(id -g)"'):
+            self.assertIn(flag, wrapper)
+        self.assertNotIn('--privileged', wrapper)
+        self.assertNotIn('/var/run/docker.sock', wrapper)
+
     def test_no_emulator_in_transaction(self):
         item = a.identity('aws-emulator', 0, '1.0', '1', 'x86_64')
         with self.assertRaisesRegex(ValueError, 'non-OS RPM'):
