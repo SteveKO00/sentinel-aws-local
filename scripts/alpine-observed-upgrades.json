@@ -1,0 +1,137 @@
+{
+  "source_artifact": 18446608567,
+  "platform": "linux/amd64",
+  "architecture": "x86_64",
+  "families": {
+    "alpine-python": [
+      {
+        "name": "apk-tools",
+        "previous": "3.0.12-r0",
+        "version": "3.0.15-r0",
+        "index_identity": "Q1+Kg7cLG3G7R2qEGkk35TgU10eZI=",
+        "header_arch": "x86_64"
+      },
+      {
+        "name": "busybox",
+        "previous": "1.38.0-r9",
+        "version": "1.38.0-r13",
+        "index_identity": "Q1WsTQpK2oadSZMeBMM/nYCq+iZBo=",
+        "header_arch": "x86_64"
+      },
+      {
+        "name": "busybox-binsh",
+        "previous": "1.38.0-r9",
+        "version": "1.38.0-r13",
+        "index_identity": "Q1OScDrVcOQVjRnzLwt2I8y4Qpius=",
+        "header_arch": "noarch"
+      },
+      {
+        "name": "libapk",
+        "previous": "3.0.12-r0",
+        "version": "3.0.15-r0",
+        "index_identity": "Q1mwxCJ9ffRfrcYjfvXrKBmkfL1U0=",
+        "header_arch": "x86_64"
+      },
+      {
+        "name": "musl",
+        "previous": "1.2.6-r7",
+        "version": "1.2.6-r9",
+        "index_identity": "Q1vbbMKj1K7vo4MVpjBKiUDwU4SD4=",
+        "header_arch": "x86_64"
+      },
+      {
+        "name": "musl-utils",
+        "previous": "1.2.6-r7",
+        "version": "1.2.6-r9",
+        "index_identity": "Q1hHRi+ufJoAtVnI0d7MjhM+RJiVQ=",
+        "header_arch": "x86_64"
+      },
+      {
+        "name": "sqlite-libs",
+        "previous": "3.54.1-r0",
+        "version": "3.54.1-r2",
+        "index_identity": "Q1PGl4/MvlSCT9FDNvDFtA43AEJMA=",
+        "header_arch": "x86_64"
+      },
+      {
+        "name": "ssl_client",
+        "previous": "1.38.0-r9",
+        "version": "1.38.0-r13",
+        "index_identity": "Q1H6mJxzzOUEOThe3t5S4hJaPqwhM=",
+        "header_arch": "x86_64"
+      }
+    ],
+    "alpine-terraform": [
+      {
+        "name": "apk-tools",
+        "previous": "3.0.9-r0",
+        "version": "3.0.15-r0",
+        "index_identity": "Q1AdZ1tdrPV66OifUgF5hFd/ru2JY=",
+        "header_arch": "x86_64"
+      },
+      {
+        "name": "busybox",
+        "previous": "1.37.0-r31",
+        "version": "1.37.0-r35",
+        "index_identity": "Q1Knb/XsusgSLK0sxt3DbtcmEK7ms=",
+        "header_arch": "x86_64"
+      },
+      {
+        "name": "busybox-binsh",
+        "previous": "1.37.0-r31",
+        "version": "1.37.0-r35",
+        "index_identity": "Q1WY3q3Sm+VbDGHYiwZA2qwiY6F1k=",
+        "header_arch": "noarch"
+      },
+      {
+        "name": "libapk",
+        "previous": "3.0.9-r0",
+        "version": "3.0.15-r0",
+        "index_identity": "Q1HusYxjPG3Icsh1Cg/9ZE06gh+Iw=",
+        "header_arch": "x86_64"
+      },
+      {
+        "name": "libcrypto3",
+        "previous": "3.5.9-r0",
+        "version": "3.5.10-r0",
+        "index_identity": "Q12DIotz1BRwXHvzuX/0smESEbadw=",
+        "header_arch": "x86_64"
+      },
+      {
+        "name": "libssl3",
+        "previous": "3.5.9-r0",
+        "version": "3.5.10-r0",
+        "index_identity": "Q1IFFMjb8Nw35w9C5uz7N2tpnl970=",
+        "header_arch": "x86_64"
+      },
+      {
+        "name": "musl",
+        "previous": "1.2.6-r3",
+        "version": "1.2.6-r5",
+        "index_identity": "Q1oRjuYJTpSCcsQv7kl8lvM7EcccU=",
+        "header_arch": "x86_64"
+      },
+      {
+        "name": "musl-utils",
+        "previous": "1.2.6-r3",
+        "version": "1.2.6-r5",
+        "index_identity": "Q1oRJega8K8TlRdt23xZICWp4QWpU=",
+        "header_arch": "x86_64"
+      },
+      {
+        "name": "ssl_client",
+        "previous": "1.37.0-r31",
+        "version": "1.37.0-r35",
+        "index_identity": "Q1BDXIGgw1bF4rB09JWa7AATzYJMw=",
+        "header_arch": "x86_64"
+      },
+      {
+        "name": "zlib",
+        "previous": "1.3.2-r1",
+        "version": "1.4-r0",
+        "index_identity": "Q14j+c5OMsvdJ78cidhOg7phxCkLw=",
+        "header_arch": "x86_64"
+      }
+    ]
+  }
+}

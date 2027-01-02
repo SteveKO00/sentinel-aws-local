@@ -1,0 +1,42 @@
+name: Alpine vendor acquisition (unapproved candidate)
+on:
+  push:
+    branches: [dev]
+    paths:
+      - 'scripts/alpine_acquisition.py'
+      - 'scripts/alpine-observed-upgrades.json'
+      - 'scripts/verify-alpine-inputs.sh'
+      - 'scripts/test-alpine-acquisition.py'
+      - 'scripts/os_package_manifest.py'
+      - '.github/workflows/os-alpine-acquisition.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  acquire:
+    if: github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        family: [alpine-python, alpine-terraform]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Test Alpine acquisition guards
+        run: |
+          sh -n scripts/verify-alpine-inputs.sh
+          python3 scripts/test-alpine-acquisition.py
+      - name: Verify observed upgrades and native rejection with the pinned image
+        env:
+          FAMILY: ${{ matrix.family }}
+        run: python3 scripts/alpine_acquisition.py "$FAMILY" "$RUNNER_TEMP/$FAMILY.json"
+      - name: Upload public verification report only
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ matrix.family }}-acquisition-evidence
+          path: ${{ runner.temp }}/${{ matrix.family }}.json
+          if-no-files-found: error
+          retention-days: 14
