@@ -1,0 +1,39 @@
+name: OS vendor acquisition (unapproved candidate)
+on:
+  push:
+    branches: [dev]
+    paths:
+      - 'scripts/al2023_acquisition.py'
+      - 'scripts/al2023-observed-transaction.json'
+      - 'scripts/test-al2023-acquisition.py'
+      - 'scripts/check-al2023-acquisition.sh'
+      - '.github/workflows/os-vendor-acquisition.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  acquire:
+    if: github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Verify existing M0, manifest and CAS tests
+        run: |
+          python3 scripts/test-os-package-baseline.py
+          python3 scripts/test-os-package-manifest.py
+          python3 scripts/test-os-package-cas.py
+      - name: Test vendor acquisition guards (offline fixtures)
+        run: python3 scripts/test-al2023-acquisition.py
+      - name: Acquire real RPMs and require native signatures and negative controls
+        run: sh scripts/check-al2023-acquisition.sh
+      - name: Upload sanitized acquisition evidence only
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: al2023-acquisition-evidence
+          path: ${{ runner.temp }}/al2023-evidence/
+          if-no-files-found: error
+          retention-days: 14

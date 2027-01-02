@@ -5,7 +5,7 @@ ADR-001 và [ADR-002](adr/ADR-002.md) đã duyệt. Tuần tự trên dev, mỗi
 Scope: services/ingestion-api/, contracts/, docs/STATE.md.
 - [x] FastAPI POST /v1/events, Pydantic, OpenAPI, event-v1 JSON Schema và versioning.
 - [x] JWT chữ ký/issuer/audience/expiry, bind source với identity, validation, local limit 60/phút/client.
-- [x] boto3 SQS producer, explicit endpoint local fail closed, không hardcode credential, 202 chỉ sau ACK.
+- [x] boto3 SQS producer, explicit endpoint local fail closed, không hardcode credential, 202 chỉ sau SQS ACK.
 - [x] Dockerfile multi-stage non-root; unit test mock SQS không gọi mạng.
 **Done:** 202 và đúng message; schema/auth/forbidden 4xx; quá limit 429; SQS lỗi không 202; thiếu endpoint local bị từ chối; contract/lint/unit test pass; cập nhật STATE. Không worker/infra/CI.
 
@@ -47,8 +47,10 @@ Scope: .github/workflows/, policies/opa/, tests/security/, tests/e2e/, docs/thre
 - [ ] P2 — Thử KMS cho S3 (disposable SSE-KMS verified in 52142995709; Terraform/IAM/OPA verified in 52200787713; AWS-0132 cleared), sau đó đánh giá DynamoDB (disposable KMS probe verified in 52217881190; Terraform/OPA candidate regressed E2E in 52220113356; rollback and worker baseline diagnostic PASS in 52221741773; A/B verified AccessDeniedException in 52223528101; scoped index KMS fix verified in 52233987425, AWS-0025 cleared). Kiểm tra log, phục hồi và replay riêng. CI 52977527718 xác minh ngắt khóa evidence, PENDING → DLQ → replay và đối soát S3/index. Log delivery và các ca lỗi khác vẫn mở. CI 53005758607 xác minh gián đoạn Worker trước khi nhận message: API 202 khi Worker dừng, restart không gửi lại, đối soát S3/index đạt.
 - [x] Phase B — Independent A/B experiment completed (53058737819 / 53058737951): signed RPM identity verified, regression checks passed, both Worker authorization 30/36, S3 Control EndpointConnectionError; both gates FAIL. Experiment complete, promotion NOT accepted.
 - [x] OS M0 — native/scanner inventory 6/6 both A/B; actual ZIP artifacts 18410774212/18411287089 downloaded and compared, 29/29 x4, 39/39 Terraform, 157/157 emulator. STEP03 53159218635 PASS. No new regression.
-- [x] OS M1.1 — manifest and byte-verifier synthetic test steps PASS on c09483b CI 53246543114/53246543120; full CI still running at inspection, STEP03 53246543155 PASS. This is not approved package input.
-- [ ] OS M1.2–M1.3 — local CAS import/verify, reviewed transport descriptor and strict USTAR negative tests implemented; new CI pending. Real signed vendor bundle, approved manifest, native verification, publication/backup/restore and durable storage still open. See [plan and handoff](STEP04-os-package-locking-plan.md) and [storage proposal](STEP04-os-package-storage-proposal.md). No publish/settings changes or M2 until prerequisites met.
+- [x] OS M1.1 — manifest and byte-verifier synthetic tests 6/6 PASS in baseline/candidate CI 53248791776/53248791804 on 7f05b40. This is not approved package input.
+- [x] OS M1.2–M1.3 — Local CAS and negative USTAR tests 13/13 PASS in both runs 53248791776/53248791804; STEP03 53248791800 PASS. Accepted within the documented local owner-controlled Linux/synthetic-fixture scope, not native vendor trust or durable shared storage.
+- [ ] OS M1.4 — real AL2023 RPM acquisition candidate implemented: exact observed 52 additions/1 removal, pristine-base key, repository checksum/native signature/header checks and native negative controls; no install or package publication. Local 14 guard tests, Python compile, shell and YAML PASS; real acquisition pending new CI. See [M1.4 handoff](STEP04-M1.4-al2023-acquisition.md) and [learning notes](learning/OS-PACKAGE-ACQUISITION.md).
+- [ ] OS approved input/native APK verification/offline replay/durable retention remain open. Existing [plan](STEP04-os-package-locking-plan.md) and [storage proposal](STEP04-os-package-storage-proposal.md) apply. No release/tag/settings changes, M2 acceptance or promotion until prerequisites met.
 - [ ] Resolve emulator compatibility blockers before promotion, provider upgrade or runtime IAM role migration. Keep pinned baseline and all gates.
 - [ ] Đối chiếu tất cả phát hiện với CI. Giữ Bước 4 mở nếu gate chưa đạt, kể cả khi emulator thiếu API.
 
@@ -65,4 +67,4 @@ Các bước dưới đây mở rộng năng lực đã thử trong Bước 4. K
 
 ## Handoff
 
-Đọc [AGENTS.md](../AGENTS.md), [ADR-001](ARCHITECTURE.md), [ADR-002](adr/ADR-002.md) và [STATE](STATE.md). Kiểm tra HEAD và CI, tiếp tục mục chưa đạt của Bước 4. Ghi bằng chứng thực tế trước khi đánh dấu DONE.
+Đọc [AGENTS.md](../AGENTS.md), [ADR-001](ARCHITECTURE.md), [ADR-002](adr/ADR-002.md), [STATE](STATE.md) và [M1.4 handoff](STEP04-M1.4-al2023-acquisition.md). Kiểm tra HEAD và CI, tiếp tục mục chưa đạt của Bước 4. Ghi bằng chứng thực tế trước khi đánh dấu DONE. Lịch sử STATE trước 7f05b40 được bảo toàn trong [STATE history](STATE-history-through-7f05b40.md).
