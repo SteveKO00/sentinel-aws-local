@@ -77,21 +77,38 @@ def allowed_url(url):
     require(isinstance(url, str) and re.fullmatch(r"[A-Za-z0-9/:._+~-]+", url), "unsafe CDN URL")
     p = urlsplit(url)
     require(p.scheme == "https" and p.netloc == "cdn.amazonlinux.com"
-            and p.path.startswith("/al2023/core/")
-            and all(part not in {".", ".."} for part in p.path.split("/"))
             and not p.query and not p.fragment, "unapproved CDN URL")
+    # Vendor repodata uses this exact relative layout for content-addressed RPMs.
+    # Canonicalize only that grammar, never arbitrary traversal or encoded paths.
+    legacy = re.fullmatch(r"/al2023/core/guids/[a-f0-9]{64}/x86_64/(?:\.\./){4}"
+                          r"blobstore/([a-f0-9]{64}/[A-Za-z0-9][A-Za-z0-9._+~-]*\.rpm)", p.path)
+    if legacy:
+        url = "https://cdn.amazonlinux.com/al2023/blobstore/" + legacy[1]
+        p = urlsplit(url)
+    require(all(part not in {".", ".."} for part in p.path.split("/")), "unapproved CDN path")
+    require(p.path.startswith("/al2023/core/") or re.fullmatch(
+        r"/al2023/blobstore/[a-f0-9]{64}/[A-Za-z0-9][A-Za-z0-9._+~-]*\.rpm", p.path),
+        "unapproved CDN path")
+    return url
+
+
+def package_url(url, expected_sha):
+    require(re.fullmatch(r"[a-f0-9]{64}", expected_sha), "invalid package checksum")
+    url = allowed_url(url)
+    require(urlsplit(url).path.startswith("/al2023/blobstore/" + expected_sha + "/"),
+            "blobstore identity differs from repository checksum")
     return url
 
 
 class CDNRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        allowed_url(newurl)
+        newurl = allowed_url(newurl)
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 def fetch(url, path, limit, expected_size=None, expected_sha=None):
     """Bounded TLS fetch; validate redirects, preserve original bytes, never overwrite."""
-    allowed_url(url)
+    url = allowed_url(url)
     require(0 < limit <= MAX_FILE, "download limit")
     if expected_size is not None:
         require(type(expected_size) is int and 0 < expected_size <= limit, "invalid download size")
@@ -270,12 +287,12 @@ def collect(observation, work, evidence):
         total = 0
         for pkg in selected:
             require(pkg.reponame == "amazonlinux", "unexpected package repository")
-            url = allowed_url(pkg.remote_location(schemes=("https",)))
-            name = Path(urlsplit(url).path).name
-            require(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+~-]*\.rpm", name), "unsafe RPM filename")
             checksum = pkg.chksum
             require(checksum and checksum[0] == hawkey.CHKSUM_SHA256, "non-SHA256 repository checksum")
             expected_sha = bytes(checksum[1]).hex()
+            url = package_url(pkg.remote_location(schemes=("https",)), expected_sha)
+            name = Path(urlsplit(url).path).name
+            require(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+~-]*\.rpm", name), "unsafe RPM filename")
             total += int(pkg.downloadsize)
             require(total <= MAX_TOTAL, "package acquisition budget exceeded")
             checkpoint("download_and_verify_rpm", package=name, verified_count=len(report["packages"]))

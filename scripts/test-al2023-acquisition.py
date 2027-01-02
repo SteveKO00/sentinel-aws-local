@@ -154,6 +154,28 @@ class AcquisitionTests(unittest.TestCase):
         self.assertNotIn('--privileged', wrapper)
         self.assertNotIn('/var/run/docker.sock', wrapper)
 
+    def test_vendor_blobstore_normalization_and_digest_binding(self):
+        sha = 'a' * 64
+        canonical = 'https://cdn.amazonlinux.com/al2023/blobstore/' + sha + '/p-1.x86_64.rpm'
+        legacy = ('https://cdn.amazonlinux.com/al2023/core/guids/' + 'b' * 64
+                  + '/x86_64/../../../../blobstore/' + sha + '/p-1.x86_64.rpm')
+        self.assertEqual(a.package_url(legacy, sha), canonical)
+        self.assertEqual(a.package_url(canonical, sha), canonical)
+        with self.assertRaisesRegex(ValueError, 'differs from repository checksum'):
+            a.package_url(canonical, 'c' * 64)
+
+    def test_blobstore_rejects_other_traversal_and_sources(self):
+        sha = 'a' * 64
+        prefix = 'https://cdn.amazonlinux.com/al2023/core/guids/' + 'b' * 64 + '/x86_64/'
+        suffix = 'blobstore/' + sha + '/p.rpm'
+        for url in (prefix + '../' * 3 + suffix, prefix + '../' * 5 + suffix,
+                    prefix + '%2e%2e/' * 4 + suffix,
+                    'https://cdn.amazonlinux.com/al2023/' + suffix.replace(sha, 'bad'),
+                    'https://cdn.amazonlinux.com.evil.test/al2023/' + suffix,
+                    'https://cdn.amazonlinux.com/al2023/' + suffix + '?token=abc'):
+            with self.subTest(url=url), self.assertRaises(ValueError):
+                a.package_url(url, sha)
+
     def test_no_emulator_in_transaction(self):
         item = a.identity('aws-emulator', 0, '1.0', '1', 'x86_64')
         with self.assertRaisesRegex(ValueError, 'non-OS RPM'):
