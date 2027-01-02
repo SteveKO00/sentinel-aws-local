@@ -231,3 +231,6 @@ __marimo__/
 
 # Generated Terraform combined candidate build inputs
 infra/terraform/environments/local/.combined/
+
+# Local OS package bundle CAS and private verified staging (never commit)
+.local-os-packages/

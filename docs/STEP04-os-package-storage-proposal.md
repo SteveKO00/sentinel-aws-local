@@ -48,3 +48,33 @@ Read c09483b CI before changing code. If M1 synthetic tests pass, propose a stor
 - https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository
 
 No release, tag, registry package, workflow permission, settings, artifact publication or runtime code changed by this proposal.
+
+## 02/01/2027 — Local CAS prototype implementation (M1.2–M1.3)
+
+User authorized local CAS only; publication/settings still prohibited. Manifest tests PASS on both c09483b workflows (aggregate pending). New `scripts/os_package_cas.py` exposes explicit `import` and `verify` operations, Linux owner-controlled filesystem only. No network or external libraries. Transport descriptor v1 is separate from the manifest and archive, fields exactly:
+
+```text
+schema: 1
+format: ustar
+family: alpine-python | alpine-terraform | al2023
+platform: linux/amd64
+base_reference: exact manifest base reference
+manifest_sha256: reviewed manifest bytes digest
+archive_sha256: reviewed archive bytes digest
+archive_size: exact archive size in bytes
+```
+
+Supply descriptor digest from independently reviewed Git input. Do not compute it from an unreviewed downloaded descriptor and treat that as approval. Descriptor contains no release locator in local prototype; future remote transport requires separate reviewed locator/identity binding, no latest resolution. Archive contains exactly manifest-declared files, not descriptor/manifest itself. USTAR uncompressed only; names flat ASCII <=100 bytes, <=512 entries, <=512 MiB archive, <=2 MiB each manifest/descriptor. No PAX/GNU/sparse/links/dirs/special entries or extraction of archived attributes. Bounds provisional until real candidate sizing; do not loosen to accept invalid archive. Private snapshot is digested before header parsing; bounded explicit reads verify member hash and size, exact membership and zero padding/end. No tar extractall. CAS import uses atomic no-overwrite hardlink to verified snapshot and fsync; cached corruption fails rather than repair or redownload. Verify rechecks object and extracts into fresh private staging; does not reuse mutable staging. Read-only mode protects against accidental writes, not malicious same-UID processes; CAS root and its parent must be trusted/private, no shared writable directory. Linux no-follow input opens, rejects FIFO/nonregular. No automatic garbage collection.
+
+Example only, once genuinely approved manifest/descriptor/USTAR exist (placeholders are not trusted values):
+
+```sh
+python3 scripts/os_package_cas.py import --store .local-os-packages \\
+  --manifest REVIEWED-MANIFEST.json --descriptor REVIEWED-DESCRIPTOR.json \\
+  --expected-descriptor-sha256 REVIEWED_DIGEST --archive REVIEWED-BUNDLE.tar
+python3 scripts/os_package_cas.py verify --store .local-os-packages \\
+  --manifest REVIEWED-MANIFEST.json --descriptor REVIEWED-DESCRIPTOR.json \\
+  --expected-descriptor-sha256 REVIEWED_DIGEST
+```
+
+Verify returns unique bundle directory; caller owns cleanup of that staging directory after use. Result explicitly says native_signatures_verified=false and transaction_replayed=false. Do not install real packages based on transport verification alone. Synthetic tests now mandatory in shared CI; actual test execution pending. No actual package archive produced or published, no release/tag/settings/permissions changed. Real storage/recovery and native trust prerequisites remain. See STATE and plan.
