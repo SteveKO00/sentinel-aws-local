@@ -29,3 +29,19 @@ MVP phát hiện thêm Gitleaks generic-api-key tại hằng KEY_SHA256. [Diagno
 ## Lessons learned — Bài học
 
 Tính toàn vẹn, nguồn gốc, phân quyền và khả năng truy xuất là những yêu cầu khác nhau. Native RPM acquisition thành công không đủ chứng minh package đã được phê duyệt, license redistribution review, offline replay hay reproducible image. Chẩn đoán false positive phải có vị trí và bằng chứng; không thể coi mọi cảnh báo là lỗi thật hoặc im lặng bỏ qua chúng. Giữ source of truth trong STATE/TASKS và lưu cả các thất bại để agent sau không lặp lại đường thử đã biết.
+
+## 02/01/2027 · Từ RPM đã tải đến lần đọc CAS độc lập và kiểm tra Alpine
+
+**Mục tiêu.** Xử lý đúng cảnh báo đã được duyệt, kiểm tra lại RPM khi mất kết nối mạng và xác minh từng gói Alpine quan sát ở M0.
+
+**Nguyên lý.** Fingerprint Gitleaks xác định một vị trí trong lịch sử. Cần kiểm tra cả nội dung dòng tại chính commit đó. Descriptor ràng buộc đồng thời manifest và archive. Chữ ký native còn cần nguồn khóa tin cậy bên ngoài archive. Trên Alpine, trường C của APKINDEX và SHA-256 toàn file phục vụ hai phép so sánh riêng.
+
+**Triển khai.** 3ed31af kiểm tra fingerprint, dòng gốc và hai commit giả lập. d7792fa tạo USTAR cố định từ acquisition, nhập CAS rồi xác minh từ container mới không có mạng. bf757da kiểm tra hai cặp index Alpine trước khi chọn APK. Cả hai verifier chỉ lấy khóa từ base đã ghim digest.
+
+**Gỡ lỗi.** Kiểm thử wrapper phát hiện cấu hình tmpfs được lặp khi thêm container thứ hai. Đã dùng chung hàm run_isolated và giữ nguyên guard. Lần chạy Alpine đầu dừng vì busybox-binsh ghi noarch trong .PKGINFO, còn index đã ký và DB ghi x86_64. Đã đọc trực tiếp cả hai phiên bản, tách trường và buộc đúng cặp kiến trúc. Khi thử sửa APK, làm hỏng gzip chỉ chứng minh lỗi định dạng. Nén lại payload đã sửa, giữ nguyên control và signature giúp xác nhận lỗi toàn vẹn native cụ thể.
+
+**Kiểm chứng.** Gate secrets PASS trong 53282857167. Run 53283235411 xác minh lại 52 RPM từ CAS, 48/48 test, artifact 18459253600. Run 53283719825 xác minh 8/8 và 10/10 APK, 9/9 test mỗi job, artifact 18460460546 và 18458989941. [Đối chiếu ZIP và báo cáo](../STEP04-M1.4-vendor-evidence.md).
+
+**Bài học.** Chọn phép thử âm có kết quả đặc trưng. Từ chối vì thiếu khóa, sai chữ ký, sai digest và lỗi đọc file là các kết quả khác nhau. Cùng một báo cáo trên Cloud và CI vẫn chưa chứng minh cài đặt offline hoặc khả năng khôi phục lâu dài.
+
+**Regression.** Đã đọc bốn ZIP 18461750988, 18460334586, 18462285247 và 18461566638 của các run 53282857167, 53282857164, 53283235366 và 53283719806. Cả bốn đều có 6 scan, 6 SBOM, 0 HIGH/CRITICAL trên image, 2 AWS-0123 ở filesystem và 30/36 kiểm tra Worker đạt. Đối chiếu từng kết quả với worker_evidence.EXPECTED cho thấy cùng ba lần DisableKey thành công và ba thay đổi trạng thái ngoài dự kiến. Các workflow STEP03 đều đạt. [STATE](../STATE.md#follow-up-regression) liên kết từng commit và run.

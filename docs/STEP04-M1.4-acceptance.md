@@ -2,6 +2,8 @@
 
 02/01/2027. This records successful real RPM acquisition, not full OS lock/MVP acceptance. Preserve [ADR-002](adr/ADR-002.md), [OS plan](STEP04-os-package-locking-plan.md) and [storage proposal](STEP04-os-package-storage-proposal.md).
 
+For subsequent results see [CAS and Alpine verification](STEP04-M1.4-vendor-evidence.md), the [approved historical checksum disposition](STEP04-public-key-digest-finding.md) and [current state](STATE.md).
+
 ## Real acquisition passed
 
 Executable `3d4d59226023aad815108fafaccb2e9f0619e5f4`; [run 53267699176](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/53267699176), job 164960858992, all steps PASS. Artifact [18452867961](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/53267699176/artifacts/18452867961) downloaded and parsed independently: exactly acquisition.json and identity.txt, ZIP SHA256 `aa3c26664bdc059e10d14531c5c756420236f9587fbc369356b6a17aed85085b`.
@@ -17,12 +19,12 @@ Executable `3d4d59226023aad815108fafaccb2e9f0619e5f4`; [run 53267699176](https:/
 
 See [CI correction log](STEP04-M1.4-ci-fixes.md). DNF needed bounded writable /var/tmp before configuration override; native Sack needed private logdir parent; official blobstore RPM URLs needed exact canonicalization and repository-digest binding. These changes preserved rootless read-only isolation, TLS, exact source authority and signature/hash/transaction checks. No blind rerun of unchanged failed code.
 
-## Newly discovered regression to investigate
+## Historical regression at initial inspection
 
 Full MVP [53267699111](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/53267699111), secrets job 164960858606, reports one Gitleaks finding. Its current command emits only a redacted count, no source location. Do not call the whole pipeline clean or assume this is a true credential or a false positive before inspecting location/rule. The new read-only diagnostic workflow runs the identical pinned scanner against full history and emits only RuleID/File/StartLine/EndLine/Commit, never Secret/Match/raw report. It preserves the original exit status, applies no allowlist or suppression and changes no existing gate. Public signing-key hash is a possible false positive, but not yet established by scanner evidence. Historical findings cannot be removed by a later source rename; no history rewrite or force push is allowed.
 
 At inspection, both quality jobs PASS; full MVP local and STEP03 53267699123 still running. Final regression acceptance pending. Existing KMS authorization/AWS-0123 blockers remain independent of this new diagnostic.
 
-## Remaining work / next agent
+## Historical handoff
 
 Read current STATE, then this evidence and the actual diagnostic result. Resolve or explicitly record the Gitleaks finding without weakening the full-history gate. Do not publish a release, tag or package or change repository settings/permissions. OS bundle approval, durable retention/restore, vendor redistribution rights, real CAS materialization, Alpine package acquisition, offline transaction replay, image reproducibility and updated vulnerability remediation are still unaccepted. Raw RPM scratch files were deleted and not uploaded; this run does not create a durable approved package bundle.

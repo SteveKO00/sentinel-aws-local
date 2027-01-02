@@ -1,6 +1,6 @@
 # STEP 04 — M1.4 AL2023 native RPM acquisition handoff
 
-Date: 02/01/2027. Status: implemented candidate; real acquisition CI pending. This supplements [the approved OS plan](STEP04-os-package-locking-plan.md) and [storage proposal](STEP04-os-package-storage-proposal.md). It does not authorize publication, settings changes, an approved lock, or runtime OS installation.
+Date: 02/01/2027. For results after the initial proposal see [RPM acquisition](STEP04-M1.4-acceptance.md) and [network-isolated CAS verification](STEP04-M1.4-vendor-evidence.md). This supplements [the approved OS plan](STEP04-os-package-locking-plan.md) and [storage proposal](STEP04-os-package-storage-proposal.md). It does not authorize publication, settings changes, an approved lock, or runtime OS installation.
 
 ## Objective and prerequisites
 
@@ -33,7 +33,7 @@ This experiment downloads real AL2023 RPMs into disposable CI scratch storage, v
 
 `scripts/check-al2023-acquisition.sh` pulls only the pinned public base and runs a non-root, read-only container with all capabilities dropped, no-new-privileges, resource limits, and only collector/observation read-only mounts plus a private empty scratch directory. It mounts no .local, AWS credentials, Docker socket or application state. Network in this preparation container is for public package downloads, not an exception to the existing runtime egress isolation. No AWS account/API is used.
 
-Only `identity.txt` and sanitized `acquisition.json` are uploaded as 14-day CI evidence. Raw RPMs, key database and native logs are not uploaded or published; scratch files are removed on exit. Consequently this experiment does not establish durable storage or an offline replayable released bundle. Later approved acquisition/retention must fetch the same reviewed bytes again and reverify them. Package license fields are observations, not a completed redistribution-rights review.
+In the initial acquisition only `identity.txt` and sanitized `acquisition.json` were uploaded as 14-day CI evidence. Raw RPMs, key database and native logs are not uploaded or published; scratch files are removed on exit. Consequently this experiment does not establish durable storage or an offline replayable released bundle. Later approved acquisition/retention must fetch the same reviewed bytes again and reverify them. Package license fields are observations, not a completed redistribution-rights review.
 
 ## Verification and debugging
 

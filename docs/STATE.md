@@ -6,7 +6,30 @@ STEP 01–03 DONE; STEP 04 IN PROGRESS. GitHub remains the source of truth. Full
 
 Read [AGENTS](../AGENTS.md), [ADR-002](adr/ADR-002.md), [OS plan](STEP04-os-package-locking-plan.md), [storage proposal](STEP04-os-package-storage-proposal.md), [M1.4 handoff](STEP04-M1.4-al2023-acquisition.md), [CI correction log](STEP04-M1.4-ci-fixes.md) and [acquisition evidence](STEP04-M1.4-acceptance.md).
 
-## Verified baseline and newly completed acquisition
+## Current evidence on dev
+
+[Detailed comparison and limits](STEP04-M1.4-vendor-evidence.md) · [Gitleaks approval](STEP04-public-key-digest-finding.md)
+
+| Commit | Verification | Outcome |
+| --- | --- | --- |
+| 3ed31afc40b90a26c208dda1f3f99227f962a982 | [53282857167](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/53282857167) | Secrets PASS. Both synthetic findings detected, 85 commits scanned. |
+| d7792fa38a71b388f5e9178ca75bf32f9c2b74df | [53283235411](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/53283235411) | PASS. 48 tests, 56 USTAR members, 52 native RPM rechecks after CAS import in a fresh offline container. ZIP 18459253600 read and compared with local evidence. |
+| bf757dae4080d53fe210a1eb96eac500271ba5fe | [53283719825](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/53283719825) | PASS. 9 tests per job. Python 8/8, Terraform 10/10 APKs and all four indexes passed native verification. ZIPs 18460460546 and 18458989941 read, reports byte-identical to separate local runs. |
+
+## Follow-up regression
+
+| Source | STEP03 | MVP | Security evidence ZIP |
+| --- | --- | --- | --- |
+| 3ed31af | [53282857136](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/53282857136) PASS | [53282857167](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/53282857167) FAIL | 18461750988 |
+| 3ed31af, emulator 1.0.1529 | Same source | [53282857164](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/53282857164) FAIL | 18460334586 |
+| d7792fa | [53283235322](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/53283235322) PASS | [53283235366](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/53283235366) FAIL | 18462285247 |
+| bf757da | [53283719771](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/53283719771) PASS | [53283719806](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/53283719806) FAIL | 18461566638 |
+
+Latest executable bf757da, MVP local job 165012095941. Both service quality jobs and full-history secrets passed. Verified 58 wheel files across 56 releases, OPA 54/54, Terraform apply 2 + 21 resources, 12 E2E tests, six scans and SBOMs, recovery and persistence. STEP03 job 165012095402 had one nonfatal pytest cache permission warning. The MVP evidence ZIP SHA-256 was `c43798c959dc357b6faee78de5e16b0e4dfacb56ef83413146cd4da8859ccfb6`.
+
+All four follow-up ZIPs were downloaded and inspected. Each contained 64 members, six image scans with zero HIGH/CRITICAL findings and six SBOMs. The native inventories matched M0 on the default emulator. Only the emulator version differed on the candidate. All four runs had the same two failing local checks. The filesystem scan reported two AWS-0123 MEDIUM findings. Worker authorization matched 30/36 expected outcomes. DisableKey unexpectedly succeeded in all three cases and changed each key from Enabled to Disabled. S3 Control returned EndpointConnectionError and access-log delivery was unconfirmed after 30 seconds. No change to runtime roles or default emulator.
+
+## Earlier regression and acquisition
 
 | Source / Run | Result | Meaning |
 | --- | --- | --- |
@@ -14,8 +37,12 @@ Read [AGENTS](../AGENTS.md), [ADR-002](adr/ADR-002.md), [OS plan](STEP04-os-pack
 | 7f05b40 / [53248791804](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/53248791804) | FAIL | Emulator candidate; same blockers |
 | 7f05b40 / [53248791800](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/53248791800) | PASS | STEP03 regression |
 | 3d4d592 / [53267699176](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/53267699176) | PASS | Real AL2023 RPM acquisition, not installation/approved lock |
-| 3d4d592 / [53267699111](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/53267699111) | In progress at inspection | Quality PASS, new Gitleaks finding, local regression not yet final |
+| 3d4d592 / [53267699111](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/53267699111) | FAIL | Gitleaks, filesystem and Worker authorization failed. Both quality jobs passed. |
+| 3d4d592 / [53267699123](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/53267699123) | PASS | STEP03, including isolation and persistence |
+| 6f04448 / [53268040910](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/53268040910) | FAIL | Same three failures. API job 164961934314 also timed out during the TLS handshake in the PyPI metadata check. Both quality jobs passed again on all three follow-up commits with the original checks. |
 | 6f04448 / [53268040991](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/53268040991) | FAIL (retained scanner exit) | Read-only finding-location diagnostic, no exclusion applied |
+
+Downloaded and inspected the earlier MVP artifacts 18454597556 and 18454443629. Both contained 64 files, six image scans with zero HIGH/CRITICAL, six SBOMs, three unexpected KMS admin successes and three Enabled to Disabled mutations. S3 Control returned EndpointConnectionError and logging delivery was not observed within 30 seconds.
 
 Baseline evidence: M0 tests4, manifest6, CAS13, OPA54, Terraform23, E2E12, Python58 wheel hashes, six scans/SBOM, native/scanner OS inventories, recovery and persistence passed. Existing Worker authorization is 30/36, not accepted. Baseline artifact18446608567 downloaded/read (64 members, ZIP SHA256 1a1d314deccb4b46551c05ffb148d3944e2c5d98503f25e66318a6d7568438c5).
 
@@ -31,16 +58,15 @@ Acquisition executable `3d4d59226023aad815108fafaccb2e9f0619e5f4`, job1649608589
 
 Each collector correction followed a failed run and artifact inspection; no rerun of unchanged failing code was used as remediation. Details and exact run IDs are retained in the correction log. Runtime Dockerfiles, Python dependency locks, IAM, OPA, emulator1.0.1400 and provider6.22.0 remain unchanged.
 
-## New Gitleaks finding — classified, gate not waived
+## Gitleaks historical finding resolved by explicit approval
 
 Diagnostic run53268040991, job164961933875, identifies exactly one generic-api-key finding at scripts/al2023_acquisition.py:22 in commit f5f62dec4ae91fa2322107c79ccf1bcc7c58eceb. The line defines KEY_SHA256: the SHA256 of the public Amazon Linux signing-key file, not a token/private key/credential. This matches the key-file digest measured in baseline and checked during the successful native RPM run. See [public digest finding analysis](STEP04-public-key-digest-finding.md).
 
-No gitleaksignore, allowlist, skip, rule removal, exit-code conversion, history rewrite or force push has been added. Renaming the current variable cannot remove a historical finding. The raw full-history secret gate therefore remains FAIL. A separately reviewed exact false-positive disposition is still needed if this historical public-checksum classification is to be reflected in scanner policy; do not invent a credential rotation or silently dismiss it.
+The owner approved the exact public checksum disposition with tests. One fingerprint in .gitleaksignore binds the original commit, path, rule and line. The mandatory test checks the historical source and rejects policy drift. A second copy and a synthetic token on the same file and line in new commits were both detected. A local control scan without the policy found exactly one matching fingerprint on bf757da. No rule removed, history rewritten or scan scope reduced.
 
 ## Remaining work and stop conditions
 
-- Real AL2023 acquisition sub-milestone passed; M1 overall remains open. No approved package manifest/bundle, native APK verification, offline RPM transaction replay, durable retention/restore or reproducible image acceptance yet. Raw RPM scratch bytes were removed, not published or retained as released input.
-- Verify final current regression workflows (3d4d592 MVP53267699111 and STEP0353267699123; 6f04448 MVP53268040910) before claiming no new full-stack regression. Do not reuse historical PASS as current evidence.
-- Keep AWS-0123 MEDIUM x2, Worker DisableKey/state-mutation failures, S3 Control endpoint error and unconfirmed S3 log delivery visible. No role migration/emulator promotion.
-- Resolve the public-checksum Gitleaks policy decision explicitly; current gate stays fail closed. All publication/tag/settings/permission changes still require separate authorization. Only dev, no main or force push. Automation unchanged (observed disabled).
-- Next approved technical work is review of collected vendor evidence and actual package bundle/CAS preparation with independent trust, not automatic approval of generated hashes. Consult the handoff and storage restrictions first.
+- STEP04 and M1 remain open. No approved input lock, durable storage or backup restore, offline installation or reproducible image acceptance. AL2023 repository metadata has no verified signature. The CAS experiment used private temporary storage on a single runner.
+- Next, prepare separate Alpine candidate manifests and CAS checks using independently collected evidence. Preserve the signed index, package identity and native header distinction for busybox-binsh. Keep the Python and Terraform repositories separate. Review redistribution terms and storage options before proposing any publication. Do not infer approval from acquisition hashes or advance to M2.
+- Keep AWS-0123 MEDIUM x2, Worker DisableKey/state-mutation failures, S3 Control endpoint error and unconfirmed S3 log delivery visible. No role migration or emulator promotion.
+- Only dev. No main or force push. Release, tag, settings and permission changes still need separate authorization. Automation unchanged.

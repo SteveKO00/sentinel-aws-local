@@ -1,6 +1,6 @@
 # Gitleaks finding analysis — public signing-key checksum
 
-Date: 02/01/2027. Status: false-positive classification supported by source/evidence; scanner gate remains FAIL and no exception applied.
+Date: 02/01/2027. The owner approved one exact historical exception with negative controls. The original failure is preserved below.
 
 ## Actual scanner evidence
 
@@ -16,13 +16,17 @@ The exact source line is KEY_SHA256, storing the hash of `/etc/pki/rpm-gpg/RPM-G
 
 The default [Gitleaks8.30.1 generic-api-key rule](https://github.com/gitleaks/gitleaks/blob/v8.30.1/config/gitleaks.toml) uses credential-like identifiers plus an entropy threshold. The KEY_SHA256 identifier/value fits that heuristic. Classification is based on what the constant represents and actual native trust verification, not on simply wanting a green build.
 
-## Actions taken and boundaries
+## Initial investigation before approval
 
 - Confirmed location/rule/introducing commit from actual scanner output and fetched original source.
 - Retained the original secret gate and diagnostic exit1; did not publish raw matched text or secret reports.
 - No rule exclusions, file/commit skips, gitleaksignore, allowlist or suppression created. No history rewrite, force push or main change.
 - Renaming the variable now is not remediation of a full-history finding. Rotating the public checksum would corrupt the trust pin and has no credential-revocation benefit.
 
-## Explicit decision still open
+## Reviewed disposition on dev
 
-A narrowly scoped, independently reviewed false-positive policy could bind the exact rule, original file/line context and known public-key checksum, with regression cases ensuring real secrets and changed values still fail. That would be a scanner-policy exception and has NOT been applied under the project's no-waiver constraint. Do not silently reduce history coverage or generic secret detection to remove this finding. Seek an explicit policy disposition before closing this gate; the rest of the project remains subject to the original security requirements.
+On 02/01/2027 the owner explicitly approved the historical public checksum exception with tests. [Commit 3ed31af](https://github.com/SteveKO00/sentinel-aws-local/commit/3ed31afc40b90a26c208dda1f3f99227f962a982) adds exactly one [Gitleaks fingerprint](../.gitleaksignore). The fingerprint binds the entire commit SHA, file, rule and line. [The policy test](../scripts/test-gitleaks-policy.py) requires that exact file content and checks the complete historical assignment at line 22 using Git with replacement objects disabled. No other digest, commit, file or rule is exempted.
+
+The test creates an isolated temporary repository and makes two commits at the same file and line. One repeats the public checksum and the other uses a freshly generated synthetic token. It requires exit 1 and both precise fingerprints from the pinned scanner. The temporary report is redacted and discarded. The full-history step remains mandatory after scanner installation even if the control fails. Policy-only edits now trigger the workflow.
+
+[Run 53282857167](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/53282857167) passed both controls and scanned 85 commits. The secrets jobs also passed on [d7792fa](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/53283235366) and [bf757da](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/53283719806). On bf757da an independent local no-checkout clone with no active ignore file returned exactly the original fingerprint across 87 commits. The same pinned binary with the reviewed policy returned zero findings. Gitleaks 8.30.1, default rules, redaction and full Git history remain in effect. Future diagnostic runs also use the repository policy by default.

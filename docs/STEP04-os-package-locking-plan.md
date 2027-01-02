@@ -1,6 +1,6 @@
 # STEP 04 — OS package supply chain: approved incremental plan and agent handoff
 
-Status: M0 accepted from actual artifact readback; M1.1 synthetic test steps PASS, local CAS M1.2–M1.3 candidate pending CI; durable bundle trust/storage and native verification pending; no OS artifact lock accepted yet.
+Status on 02/01/2027 — M0, synthetic manifest/CAS, AL2023 acquisition and disposable CAS readback, and Alpine observed APK acquisition verified. M1 open pending independent approval, complete bundles, retention and restore. See [current evidence](STEP04-M1.4-vendor-evidence.md).
 Decision: user approved execution of the revised plan on 01/01/2027. This is a STEP 04 implementation plan, not a new architecture ADR. Preserve ADR-001/002.
 
 ## 1. Starting evidence and constraints
@@ -28,7 +28,7 @@ Build path never generates or rewrites approved locks. Update path fetches offic
 | Milestone | Deliverable | Exit condition | Status |
 | --- | --- | --- | --- |
 | M0 baseline | Native OS inventories, repo config, base identity, scanner comparison | Six runtime/tool images and three base families measured; any differences reviewed | PASS: A/B evidence read |
-| M1 lock schema and storage | Separate generator and verifier, immutable/content-addressed bundle proposal, trust model | Approved artifact manifest, stable storage/retrieval and negative tests; no auto-generation in builds | Partial: schema/verifier candidate, storage/native evidence pending |
+| M1 lock schema and storage | Separate generator and verifier, immutable/content-addressed bundle proposal, trust model | Approved artifact manifest, stable storage/retrieval and negative tests; no auto-generation in builds | Partial. RPM CAS and APK acquisition verified. Reviewed locks and durable storage pending |
 | M2 AL2023 candidate | Explicit repository release, RPM NEVRA/hash/signature closure, offline transaction | Match expected inventory, emulator health and regression, no unexpected package removal | Pending |
 | M3 Alpine Python | Lock APK transaction for Python family, context allowlist review | Offline OS install, Python locks/negative tamper and E2E intact | Pending |
 | M4 Alpine Terraform | Separate Alpine base lock for stock and combined Terraform builds | Same approved OS input and package result, preserve Go binary identity gates | Pending |
@@ -112,3 +112,9 @@ See [M1 storage proposal](STEP04-os-package-storage-proposal.md): GitHub Release
 - 13 synthetic test methods (including multiple subcases): clean import/idempotence/recovery without source, fresh staging, file permissions, altered descriptor/archive/member bytes and sizes, wrong identity and limits, missing/extra/duplicate entries, traversal/absolute/nested paths, links/special/PAX/GNU types, bad/truncated/trailing headers, gzip/GNU rejection, cache corruption/missing, symlink/FIFO sources and unsafe store. New CI must verify actual results before acceptance. Native APK/RPM signatures/header identity, vendor metadata, real bundle size, rights, approved manifest, durable shared storage, backup/restore and offline solver replay remain open. No M2, release/tag/settings/permission changes, AWS real, or promotion. Notion unchanged this turn.
 
 Next agent: inspect new CAS CI and completed c09483b regressions before further change. If CAS tests fail, fix exact cause and preserve all checks; if PASS, record evidence and review real vendor acquisition/signature and storage prerequisites. Do not publish or change repository settings. See storage proposal for local usage and limits.
+
+## 02/01/2027 · M1.4 follow-up
+
+[Vendor evidence and handoff](STEP04-M1.4-vendor-evidence.md) supersedes earlier pending acquisition notes. AL2023 d7792fa passed CI 53283235411 with 56 USTAR members and 52 RPM native rechecks on a fresh offline container. The sole file URI supported for base key provenance is a literal identifier in the AL2023 key entry. No manifest path is dereferenced. Alpine bf757da passed CI 53283719825, including four signed indexes and 8 + 10 APKs with distinct native and index architecture fields. [Historical checksum policy](STEP04-public-key-digest-finding.md) was explicitly authorized and tested on 3ed31af.
+
+Keep the update and build paths separate. Next, prepare separate Alpine candidate manifests and CAS comparisons against independently collected bytes, retaining the signed indexes, base key provenance and the two architecture fields. Check storage availability, redistribution obligations and backup recovery before any durable distribution decision. No shared release, approved lock, runtime transaction or M2 acceptance follows from these results.
