@@ -4,6 +4,10 @@ on:
     branches: [dev]
     paths:
       - 'scripts/al2023_acquisition.py'
+      - 'scripts/al2023_bundle.py'
+      - 'scripts/test-al2023-bundle.py'
+      - 'scripts/os_package_manifest.py'
+      - 'scripts/os_package_cas.py'
       - 'scripts/al2023-observed-transaction.json'
       - 'scripts/test-al2023-acquisition.py'
       - 'scripts/check-al2023-acquisition.sh'
@@ -26,8 +30,10 @@ jobs:
           python3 scripts/test-os-package-manifest.py
           python3 scripts/test-os-package-cas.py
       - name: Test vendor acquisition guards (offline fixtures)
-        run: python3 scripts/test-al2023-acquisition.py
-      - name: Acquire real RPMs and require native signatures and negative controls
+        run: |
+          python3 scripts/test-al2023-acquisition.py
+          python3 scripts/test-al2023-bundle.py
+      - name: Acquire RPMs, import CAS and recheck native signatures offline
         run: sh scripts/check-al2023-acquisition.sh
       - name: Upload sanitized acquisition evidence only
         if: always()

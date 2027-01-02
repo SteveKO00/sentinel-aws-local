@@ -317,6 +317,12 @@ def collect(observation, work, evidence):
                     "unexpected metadata file")
             report["metadata"].append({"name": path.name, "size": path.stat().st_size,
                                         "sha256": sha256(path.read_bytes())})
+        # Retain only these three pinned metadata files alongside RPMs in private
+        # scratch for the offline candidate experiment. Never upload this directory.
+        for source, name in ((work / "mirror.list", "mirror.list"),
+                             (metadata[0], "repomd.xml"), (Path(primary), "primary.xml.gz")):
+            with source.open("rb") as src, (packages / name).open("xb") as dst:
+                shutil.copyfileobj(src, dst)
         checkpoint("native_negative_controls", verified_count=len(report["packages"]))
         report["negative_controls"] = native_negative_controls(packages / report["packages"][0]["name"], trust, work)
     after = inventory(command(["rpm", "-qa", "--qf", QF]).stdout)

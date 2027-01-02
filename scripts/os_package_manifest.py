@@ -10,6 +10,8 @@ import stat
 from pathlib import Path
 from urllib.parse import urlsplit
 
+# Provenance identifier only. Never open a path supplied by a manifest.
+AL2023_BASE_KEY = "RPM-GPG-KEY-amazon-linux-2023"
 SHA = re.compile(r"[a-f0-9]{64}")
 TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+~:-]*")
 FILENAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+~-]*")
@@ -117,7 +119,11 @@ def validate(manifest, candidate=False):
         name = entry["name"]
         require(filename(name) and name not in names, "unsafe or duplicate filename")
         names.add(name)
-        require(source_host(entry["source"]) in hosts, "source host not approved")
+        base_key = (manifest["family"] == "al2023" and kind == "key"
+                    and name == AL2023_BASE_KEY
+                    and entry["source"] == "file:///etc/pki/rpm-gpg/" + AL2023_BASE_KEY)
+        if not base_key:
+            require(source_host(entry["source"]) in hosts, "source host not approved")
         if family == "apk":
             require("/v" + release + "/" in urlsplit(entry["source"]).path or kind == "key",
                     "Alpine source branch mismatch")
