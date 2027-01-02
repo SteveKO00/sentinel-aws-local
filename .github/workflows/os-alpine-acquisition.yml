@@ -3,6 +3,11 @@ on:
   push:
     branches: [dev]
     paths:
+      - 'locks/os/candidates/**'
+      - 'scripts/alpine_cas.py'
+      - 'scripts/test-alpine-cas.py'
+      - 'scripts/generate-alpine-candidate.py'
+      - 'scripts/os_package_cas.py'
       - 'scripts/alpine_acquisition.py'
       - 'scripts/alpine-observed-upgrades.json'
       - 'scripts/verify-alpine-inputs.sh'
@@ -21,6 +26,8 @@ jobs:
       fail-fast: false
       matrix:
         family: [alpine-python, alpine-terraform]
+    env:
+      FAMILY: ${{ matrix.family }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -29,14 +36,26 @@ jobs:
         run: |
           sh -n scripts/verify-alpine-inputs.sh
           python3 scripts/test-alpine-acquisition.py
-      - name: Verify observed upgrades and native rejection with the pinned image
-        env:
-          FAMILY: ${{ matrix.family }}
-        run: python3 scripts/alpine_acquisition.py "$FAMILY" "$RUNNER_TEMP/$FAMILY.json"
-      - name: Upload public verification report only
+          python3 scripts/test-os-package-manifest.py
+          python3 scripts/test-os-package-cas.py
+          python3 scripts/test-alpine-cas.py
+      - name: Acquire, verify and back up the candidate, then remove the temporary primary
+        run: |
+          mkdir -m 700 "$RUNNER_TEMP/reports"
+          python3 scripts/alpine_cas.py prepare "$FAMILY" --backup "$RUNNER_TEMP/backup/$FAMILY.tar" \
+            --report "$RUNNER_TEMP/reports/$FAMILY.json"
+      - name: Require rejection of missing, mixed and corrupted objects
+        run: python3 scripts/test-alpine-cas.py --drill "$FAMILY" --backup "$RUNNER_TEMP/backup/$FAMILY.tar"
+      - name: Restore offline and recheck from a new process
+        run: |
+          python3 scripts/alpine_cas.py restore "$FAMILY" --backup "$RUNNER_TEMP/backup/$FAMILY.tar" \
+            --store-root "$RUNNER_TEMP/restored" --report "$RUNNER_TEMP/reports/$FAMILY-restore.json"
+          python3 scripts/alpine_cas.py verify "$FAMILY" --store-root "$RUNNER_TEMP/restored" \
+            --report "$RUNNER_TEMP/reports/$FAMILY-verify.json"
+      - name: Upload public verification reports only
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: ${{ matrix.family }}-acquisition-evidence
-          path: ${{ runner.temp }}/${{ matrix.family }}.json
+          path: ${{ runner.temp }}/reports/*.json
           if-no-files-found: error
           retention-days: 14

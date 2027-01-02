@@ -17,7 +17,8 @@ import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
-from os_package_manifest import digest, fields, parse, require, validate, verify
+from os_package_manifest import (canonical, check_directory, digest, fields, hash_file, parse,
+                                 require, validate, verify)
 
 MAX_ARCHIVE = 512 * 1024 * 1024
 MAX_JSON = 2 * 1024 * 1024
@@ -43,6 +44,24 @@ def read_small(path):
 
 def sha256(raw):
     return hashlib.sha256(raw).hexdigest()
+
+
+def pack(source, raw, path):
+    data = parse(raw)
+    validate(data)
+    check_directory(source, data["files"])
+    require(len(data["files"]) <= MAX_FILES and
+            sum(e["size"] for e in data["files"]) <= MAX_ARCHIVE, "bundle size limit")
+    with tarfile.open(path, "x", format=tarfile.USTAR_FORMAT) as archive:
+        for entry in data["files"]:
+            member = tarfile.TarInfo(entry["name"])
+            member.size, member.mode = entry["size"], 0o400
+            with regular_reader(source / member.name) as stream:
+                archive.addfile(member, stream)
+    size, digest = hash_file(path)
+    return canonical({"schema": 1, "format": "ustar", "family": data["family"], "platform": data["platform"],
+                      "base_reference": data["base_reference"], "manifest_sha256": sha256(raw),
+                      "archive_size": size, "archive_sha256": digest})
 
 
 def reviewed_inputs(manifest_raw, descriptor_raw, expected_descriptor):

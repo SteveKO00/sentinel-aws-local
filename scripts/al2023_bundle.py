@@ -2,11 +2,11 @@
 import json
 import os
 import sys
-import tarfile
 from pathlib import Path
 
 import al2023_acquisition as rpm
 import os_package_cas as cas
+from os_package_cas import pack
 import os_package_manifest as manifest
 from os_package_manifest import canonical, parse, require
 
@@ -60,23 +60,6 @@ def candidate(report, observation, before, source):
         require(actual[record["name"]] == (record["size"], record["sha256"]), "acquisition bytes mismatch")
     require(actual["primary.xml.gz"] == (primary["size"], primary["sha256"]), "primary checksum mismatch")
     return raw
-
-
-def pack(source, raw, path):
-    data = parse(raw)
-    manifest.validate(data)
-    require(len(data["files"]) <= cas.MAX_FILES and
-            sum(e["size"] for e in data["files"]) <= cas.MAX_ARCHIVE, "bundle size limit")
-    with tarfile.open(path, "x", format=tarfile.USTAR_FORMAT) as archive:
-        for entry in data["files"]:
-            member = tarfile.TarInfo(entry["name"])
-            member.size, member.mode = entry["size"], 0o400
-            with cas.regular_reader(source / member.name) as stream:
-                archive.addfile(member, stream)
-    size, digest = manifest.hash_file(path)
-    return canonical({"schema": 1, "format": "ustar", "family": "al2023", "platform": "linux/amd64",
-                      "base_reference": rpm.BASE, "manifest_sha256": cas.sha256(raw),
-                      "archive_size": size, "archive_sha256": digest})
 
 
 def prepare(work, observation, before):

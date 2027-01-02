@@ -12,6 +12,9 @@ from urllib.parse import urlsplit
 
 # Provenance identifier only. Never open a path supplied by a manifest.
 AL2023_BASE_KEY = "RPM-GPG-KEY-amazon-linux-2023"
+ALPINE_SIGNER = "alpine-devel@lists.alpinelinux.org-6165ee59.rsa.pub"
+ALPINE_KEY_FILE = "6165ee59.pub"
+PYTHON_VIRTUAL = {"name": ".python-rundeps", "version": "20261216.025242", "arch": "noarch"}
 SHA = re.compile(r"[a-f0-9]{64}")
 TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+~:-]*")
 FILENAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+~-]*")
@@ -71,9 +74,10 @@ def package(identity, family):
     return tuple(sorted(identity.items()))
 
 
-def inventory(items, family):
+def inventory(items, family, allow_virtual=False):
     require(isinstance(items, list) and bool(items), "empty or invalid inventory")
-    keys = [package(item, family) for item in items]
+    keys = [tuple(sorted(item.items())) if allow_virtual and item == PYTHON_VIRTUAL
+            else package(item, family) for item in items]
     require(len(keys) == len(set(keys)), "duplicate inventory identity")
     return set(keys)
 
@@ -89,9 +93,11 @@ def source_host(value):
 
 def validate(manifest, candidate=False):
     fields(manifest, "schema family base_reference platform repository before after files", "manifest")
-    require(type(manifest["schema"]) is int and manifest["schema"] == 1, "unsupported schema")
+    require(type(manifest["schema"]) is int and manifest["schema"] in (1, 2), "unsupported schema")
     require(isinstance(manifest["family"], str) and manifest["family"] in FAMILIES, "unknown family")
     family, base, release = FAMILIES[manifest["family"]]
+    alpine_v2 = manifest["schema"] == 2
+    require(not alpine_v2 or family == "apk", "schema 2 requires Alpine")
     require(manifest["base_reference"] == base and manifest["platform"] == "linux/amd64",
             "base or platform mismatch")
     repo = manifest["repository"]
@@ -106,7 +112,19 @@ def validate(manifest, candidate=False):
     else:
         # Additional mirror hosts require explicit reviewed code change.
         require(set(hosts) <= {"cdn.amazonlinux.com"}, "unexpected AL2023 host")
-    before, after = inventory(manifest["before"], family), inventory(manifest["after"], family)
+    virtual = alpine_v2 and manifest["family"] == "alpine-python"
+    before = inventory(manifest["before"], family, virtual)
+    after = inventory(manifest["after"], family, virtual)
+    if virtual:
+        require(PYTHON_VIRTUAL in manifest["before"] and PYTHON_VIRTUAL in manifest["after"],
+                "Python virtual dependency changed")
+    if alpine_v2:
+        root = ("https://cdn.alpinelinux.org" if manifest["family"] == "alpine-python"
+                else "https://dl-cdn.alpinelinux.org/alpine")
+        root += "/v" + release
+        require(hosts == [urlsplit(root).hostname], "Alpine source family mismatch")
+        require(repo["keys"] == [ALPINE_KEY_FILE] and repo["metadata"] == ["main.tar.gz", "community.tar.gz"],
+                "Alpine key or index inventory mismatch")
     entries = manifest["files"]
     require(isinstance(entries, list) and bool(entries), "missing files")
     names, kinds, packages = set(), {"metadata": set(), "key": set()}, set()
@@ -115,6 +133,8 @@ def validate(manifest, candidate=False):
         kind = entry.get("kind")
         require(kind in ("package", "metadata", "key"), "unknown file kind")
         expected = "name kind source" + (" identity signer_key" if kind == "package" else "")
+        if alpine_v2 and kind == "package":
+            expected += " header_arch index_identity"
         fields(entry, expected + ("" if candidate else " size sha256"), "file")
         name = entry["name"]
         require(filename(name) and name not in names, "unsafe or duplicate filename")
@@ -122,17 +142,35 @@ def validate(manifest, candidate=False):
         base_key = (manifest["family"] == "al2023" and kind == "key"
                     and name == AL2023_BASE_KEY
                     and entry["source"] == "file:///etc/pki/rpm-gpg/" + AL2023_BASE_KEY)
+        if alpine_v2 and kind == "key":
+            require(name == ALPINE_KEY_FILE and entry["source"] == "file:///etc/apk/keys/" + ALPINE_SIGNER,
+                    "invalid Alpine base key provenance")
+            base_key = True
         if not base_key:
             require(source_host(entry["source"]) in hosts, "source host not approved")
         if family == "apk":
             require("/v" + release + "/" in urlsplit(entry["source"]).path or kind == "key",
                     "Alpine source branch mismatch")
+        if alpine_v2 and kind == "metadata":
+            require(entry["source"] == f"{root}/{name.split('.')[0]}/x86_64/APKINDEX.tar.gz",
+                    "Alpine index source mismatch")
+        if alpine_v2 and kind == "package":
+            require(entry["source"] in {f"{root}/{r}/x86_64/{name}" for r in ("main", "community")},
+                    "Alpine package source mismatch")
         if not candidate:
             require(type(entry["size"]) is int and entry["size"] > 0 and digest(entry["sha256"]),
                     "invalid file digest or size")
         if kind == "package":
             require(name.endswith("." + family), "package extension mismatch")
             ident = package(entry["identity"], family)
+            if alpine_v2:
+                item = entry["identity"]
+                require(item["arch"] == "x86_64" and name == item["name"] + "-" + item["version"] + ".apk",
+                        "Alpine repository identity mismatch")
+                architecture = "noarch" if item["name"] == "busybox-binsh" else "x86_64"
+                require(entry["header_arch"] == architecture and isinstance(entry["index_identity"], str)
+                        and re.fullmatch(r"Q1[A-Za-z0-9+/]{27}=", entry["index_identity"]),
+                        "Alpine header or index identity mismatch")
             require(ident not in packages, "duplicate package artifact identity")
             packages.add(ident)
             require(filename(entry["signer_key"]), "invalid signer key reference")

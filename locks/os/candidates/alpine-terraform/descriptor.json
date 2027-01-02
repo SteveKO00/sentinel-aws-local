@@ -1,0 +1,10 @@
+{
+  "archive_sha256": "128b9ce17962c141275ccb3228583e95d2fa33308cea611693fd27ce038cea5a",
+  "archive_size": 6625280,
+  "base_reference": "hashicorp/terraform:1.17.3@sha256:6d6999dfef9c3b8c2e2b34bd13cd8c5f856b17565933d505c62add4893891a0f",
+  "family": "alpine-terraform",
+  "format": "ustar",
+  "manifest_sha256": "7e2b5daa5450567770918ee98456e1609cdfd2a6cf315fd755d4998c8984f0e9",
+  "platform": "linux/amd64",
+  "schema": 1
+}

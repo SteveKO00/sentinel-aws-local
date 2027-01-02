@@ -1,0 +1,586 @@
+{
+  "after": [
+    {
+      "arch": "x86_64",
+      "name": "alpine-baselayout",
+      "version": "3.7.2-r1"
+    },
+    {
+      "arch": "x86_64",
+      "name": "alpine-baselayout-data",
+      "version": "3.7.2-r1"
+    },
+    {
+      "arch": "x86_64",
+      "name": "alpine-keys",
+      "version": "2.6-r0"
+    },
+    {
+      "arch": "x86_64",
+      "name": "alpine-release",
+      "version": "3.24.4-r0"
+    },
+    {
+      "arch": "x86_64",
+      "name": "apk-tools",
+      "version": "3.0.15-r0"
+    },
+    {
+      "arch": "x86_64",
+      "name": "brotli-libs",
+      "version": "1.2.1-r0"
+    },
+    {
+      "arch": "x86_64",
+      "name": "busybox",
+      "version": "1.37.0-r35"
+    },
+    {
+      "arch": "x86_64",
+      "name": "busybox-binsh",
+      "version": "1.37.0-r35"
+    },
+    {
+      "arch": "x86_64",
+      "name": "c-ares",
+      "version": "1.34.9-r0"
+    },
+    {
+      "arch": "x86_64",
+      "name": "ca-certificates",
+      "version": "20261020-r0"
+    },
+    {
+      "arch": "x86_64",
+      "name": "ca-certificates-bundle",
+      "version": "20261020-r0"
+    },
+    {
+      "arch": "x86_64",
+      "name": "git",
+      "version": "2.54.1-r0"
+    },
+    {
+      "arch": "x86_64",
+      "name": "git-init-template",
+      "version": "2.54.1-r0"
+    },
+    {
+      "arch": "x86_64",
+      "name": "libapk",
+      "version": "3.0.15-r0"
+    },
+    {
+      "arch": "x86_64",
+      "name": "libcrypto3",
+      "version": "3.5.10-r0"
+    },
+    {
+      "arch": "x86_64",
+      "name": "libcurl",
+      "version": "8.23.0-r0"
+    },
+    {
+      "arch": "x86_64",
+      "name": "libedit",
+      "version": "20260508.3.1-r1"
+    },
+    {
+      "arch": "x86_64",
+      "name": "libexpat",
+      "version": "2.11.0-r0"
+    },
+    {
+      "arch": "x86_64",
+      "name": "libidn2",
+      "version": "2.3.8-r0"
+    },
+    {
+      "arch": "x86_64",
+      "name": "libncursesw",
+      "version": "6.6_p20260516-r0"
+    },
+    {
+      "arch": "x86_64",
+      "name": "libpsl",
+      "version": "0.21.5-r3"
+    },
+    {
+      "arch": "x86_64",
+      "name": "libssl3",
+      "version": "3.5.10-r0"
+    },
+    {
+      "arch": "x86_64",
+      "name": "libunistring",
+      "version": "1.4.2-r0"
+    },
+    {
+      "arch": "x86_64",
+      "name": "musl",
+      "version": "1.2.6-r5"
+    },
+    {
+      "arch": "x86_64",
+      "name": "musl-utils",
+      "version": "1.2.6-r5"
+    },
+    {
+      "arch": "x86_64",
+      "name": "ncurses-terminfo-base",
+      "version": "6.6_p20260516-r0"
+    },
+    {
+      "arch": "x86_64",
+      "name": "nghttp2-libs",
+      "version": "1.70.0-r0"
+    },
+    {
+      "arch": "x86_64",
+      "name": "openssh",
+      "version": "10.3_p1-r2"
+    },
+    {
+      "arch": "x86_64",
+      "name": "openssh-client-common",
+      "version": "10.3_p1-r2"
+    },
+    {
+      "arch": "x86_64",
+      "name": "openssh-client-default",
+      "version": "10.3_p1-r2"
+    },
+    {
+      "arch": "x86_64",
+      "name": "openssh-keygen",
+      "version": "10.3_p1-r2"
+    },
+    {
+      "arch": "x86_64",
+      "name": "openssh-server",
+      "version": "10.3_p1-r2"
+    },
+    {
+      "arch": "x86_64",
+      "name": "openssh-server-common",
+      "version": "10.3_p1-r2"
+    },
+    {
+      "arch": "x86_64",
+      "name": "openssh-sftp-server",
+      "version": "10.3_p1-r2"
+    },
+    {
+      "arch": "x86_64",
+      "name": "pcre2",
+      "version": "10.49-r0"
+    },
+    {
+      "arch": "x86_64",
+      "name": "scanelf",
+      "version": "1.3.9-r1"
+    },
+    {
+      "arch": "x86_64",
+      "name": "ssl_client",
+      "version": "1.37.0-r35"
+    },
+    {
+      "arch": "x86_64",
+      "name": "zlib",
+      "version": "1.4-r0"
+    },
+    {
+      "arch": "x86_64",
+      "name": "zstd-libs",
+      "version": "1.6.0-r1"
+    }
+  ],
+  "base_reference": "hashicorp/terraform:1.17.3@sha256:6d6999dfef9c3b8c2e2b34bd13cd8c5f856b17565933d505c62add4893891a0f",
+  "before": [
+    {
+      "arch": "x86_64",
+      "name": "alpine-baselayout",
+      "version": "3.7.2-r1"
+    },
+    {
+      "arch": "x86_64",
+      "name": "alpine-baselayout-data",
+      "version": "3.7.2-r1"
+    },
+    {
+      "arch": "x86_64",
+      "name": "alpine-keys",
+      "version": "2.6-r0"
+    },
+    {
+      "arch": "x86_64",
+      "name": "alpine-release",
+      "version": "3.24.4-r0"
+    },
+    {
+      "arch": "x86_64",
+      "name": "apk-tools",
+      "version": "3.0.9-r0"
+    },
+    {
+      "arch": "x86_64",
+      "name": "brotli-libs",
+      "version": "1.2.1-r0"
+    },
+    {
+      "arch": "x86_64",
+      "name": "busybox",
+      "version": "1.37.0-r31"
+    },
+    {
+      "arch": "x86_64",
+      "name": "busybox-binsh",
+      "version": "1.37.0-r31"
+    },
+    {
+      "arch": "x86_64",
+      "name": "c-ares",
+      "version": "1.34.9-r0"
+    },
+    {
+      "arch": "x86_64",
+      "name": "ca-certificates",
+      "version": "20261020-r0"
+    },
+    {
+      "arch": "x86_64",
+      "name": "ca-certificates-bundle",
+      "version": "20261020-r0"
+    },
+    {
+      "arch": "x86_64",
+      "name": "git",
+      "version": "2.54.1-r0"
+    },
+    {
+      "arch": "x86_64",
+      "name": "git-init-template",
+      "version": "2.54.1-r0"
+    },
+    {
+      "arch": "x86_64",
+      "name": "libapk",
+      "version": "3.0.9-r0"
+    },
+    {
+      "arch": "x86_64",
+      "name": "libcrypto3",
+      "version": "3.5.9-r0"
+    },
+    {
+      "arch": "x86_64",
+      "name": "libcurl",
+      "version": "8.23.0-r0"
+    },
+    {
+      "arch": "x86_64",
+      "name": "libedit",
+      "version": "20260508.3.1-r1"
+    },
+    {
+      "arch": "x86_64",
+      "name": "libexpat",
+      "version": "2.11.0-r0"
+    },
+    {
+      "arch": "x86_64",
+      "name": "libidn2",
+      "version": "2.3.8-r0"
+    },
+    {
+      "arch": "x86_64",
+      "name": "libncursesw",
+      "version": "6.6_p20260516-r0"
+    },
+    {
+      "arch": "x86_64",
+      "name": "libpsl",
+      "version": "0.21.5-r3"
+    },
+    {
+      "arch": "x86_64",
+      "name": "libssl3",
+      "version": "3.5.9-r0"
+    },
+    {
+      "arch": "x86_64",
+      "name": "libunistring",
+      "version": "1.4.2-r0"
+    },
+    {
+      "arch": "x86_64",
+      "name": "musl",
+      "version": "1.2.6-r3"
+    },
+    {
+      "arch": "x86_64",
+      "name": "musl-utils",
+      "version": "1.2.6-r3"
+    },
+    {
+      "arch": "x86_64",
+      "name": "ncurses-terminfo-base",
+      "version": "6.6_p20260516-r0"
+    },
+    {
+      "arch": "x86_64",
+      "name": "nghttp2-libs",
+      "version": "1.70.0-r0"
+    },
+    {
+      "arch": "x86_64",
+      "name": "openssh",
+      "version": "10.3_p1-r2"
+    },
+    {
+      "arch": "x86_64",
+      "name": "openssh-client-common",
+      "version": "10.3_p1-r2"
+    },
+    {
+      "arch": "x86_64",
+      "name": "openssh-client-default",
+      "version": "10.3_p1-r2"
+    },
+    {
+      "arch": "x86_64",
+      "name": "openssh-keygen",
+      "version": "10.3_p1-r2"
+    },
+    {
+      "arch": "x86_64",
+      "name": "openssh-server",
+      "version": "10.3_p1-r2"
+    },
+    {
+      "arch": "x86_64",
+      "name": "openssh-server-common",
+      "version": "10.3_p1-r2"
+    },
+    {
+      "arch": "x86_64",
+      "name": "openssh-sftp-server",
+      "version": "10.3_p1-r2"
+    },
+    {
+      "arch": "x86_64",
+      "name": "pcre2",
+      "version": "10.49-r0"
+    },
+    {
+      "arch": "x86_64",
+      "name": "scanelf",
+      "version": "1.3.9-r1"
+    },
+    {
+      "arch": "x86_64",
+      "name": "ssl_client",
+      "version": "1.37.0-r31"
+    },
+    {
+      "arch": "x86_64",
+      "name": "zlib",
+      "version": "1.3.2-r1"
+    },
+    {
+      "arch": "x86_64",
+      "name": "zstd-libs",
+      "version": "1.6.0-r1"
+    }
+  ],
+  "family": "alpine-terraform",
+  "files": [
+    {
+      "kind": "key",
+      "name": "6165ee59.pub",
+      "sha256": "207e4696d3c05f7cb05966aee557307151f1f00217af4143c1bcaf33b8df733f",
+      "size": 800,
+      "source": "file:///etc/apk/keys/alpine-devel@lists.alpinelinux.org-6165ee59.rsa.pub"
+    },
+    {
+      "header_arch": "x86_64",
+      "identity": {
+        "arch": "x86_64",
+        "name": "apk-tools",
+        "version": "3.0.15-r0"
+      },
+      "index_identity": "Q1AdZ1tdrPV66OifUgF5hFd/ru2JY=",
+      "kind": "package",
+      "name": "apk-tools-3.0.15-r0.apk",
+      "sha256": "3619692824e3496ad65ac5b3a2032e686d96a5442d0f680b7ab298e0710ff4a4",
+      "signer_key": "6165ee59.pub",
+      "size": 57858,
+      "source": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/apk-tools-3.0.15-r0.apk"
+    },
+    {
+      "header_arch": "x86_64",
+      "identity": {
+        "arch": "x86_64",
+        "name": "busybox",
+        "version": "1.37.0-r35"
+      },
+      "index_identity": "Q1Knb/XsusgSLK0sxt3DbtcmEK7ms=",
+      "kind": "package",
+      "name": "busybox-1.37.0-r35.apk",
+      "sha256": "a3b1ce37f7196f6996a01815b530cbabbef2240880d453302b5a6e5bc9f24dc2",
+      "signer_key": "6165ee59.pub",
+      "size": 505165,
+      "source": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/busybox-1.37.0-r35.apk"
+    },
+    {
+      "header_arch": "noarch",
+      "identity": {
+        "arch": "x86_64",
+        "name": "busybox-binsh",
+        "version": "1.37.0-r35"
+      },
+      "index_identity": "Q1WY3q3Sm+VbDGHYiwZA2qwiY6F1k=",
+      "kind": "package",
+      "name": "busybox-binsh-1.37.0-r35.apk",
+      "sha256": "be137b9cc3e728ce2535d1f32eaeb7700865e7595562c61a2962913e21bf7b6e",
+      "signer_key": "6165ee59.pub",
+      "size": 1567,
+      "source": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/busybox-binsh-1.37.0-r35.apk"
+    },
+    {
+      "kind": "metadata",
+      "name": "community.tar.gz",
+      "sha256": "298b3fea32f95ef372d298abf635cd3be68b751f4286a3eca44c72aacac94c04",
+      "size": 2520966,
+      "source": "https://dl-cdn.alpinelinux.org/alpine/v3.24/community/x86_64/APKINDEX.tar.gz"
+    },
+    {
+      "header_arch": "x86_64",
+      "identity": {
+        "arch": "x86_64",
+        "name": "libapk",
+        "version": "3.0.15-r0"
+      },
+      "index_identity": "Q1HusYxjPG3Icsh1Cg/9ZE06gh+Iw=",
+      "kind": "package",
+      "name": "libapk-3.0.15-r0.apk",
+      "sha256": "35e03a8e9f1e27679251efd7b43bd3256adc3cd930d778fbf87a440e39da23ae",
+      "signer_key": "6165ee59.pub",
+      "size": 141374,
+      "source": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libapk-3.0.15-r0.apk"
+    },
+    {
+      "header_arch": "x86_64",
+      "identity": {
+        "arch": "x86_64",
+        "name": "libcrypto3",
+        "version": "3.5.10-r0"
+      },
+      "index_identity": "Q12DIotz1BRwXHvzuX/0smESEbadw=",
+      "kind": "package",
+      "name": "libcrypto3-3.5.10-r0.apk",
+      "sha256": "4d83ddbbfb98473a7a203abcef0388a1ded210d9e08d9605cc3efb1f5904c817",
+      "signer_key": "6165ee59.pub",
+      "size": 1981271,
+      "source": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libcrypto3-3.5.10-r0.apk"
+    },
+    {
+      "header_arch": "x86_64",
+      "identity": {
+        "arch": "x86_64",
+        "name": "libssl3",
+        "version": "3.5.10-r0"
+      },
+      "index_identity": "Q1IFFMjb8Nw35w9C5uz7N2tpnl970=",
+      "kind": "package",
+      "name": "libssl3-3.5.10-r0.apk",
+      "sha256": "f854b75592662f5cf4057386deda2af70b88cf24c688ab516c45bb08039534a4",
+      "signer_key": "6165ee59.pub",
+      "size": 383411,
+      "source": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libssl3-3.5.10-r0.apk"
+    },
+    {
+      "kind": "metadata",
+      "name": "main.tar.gz",
+      "sha256": "8138add120736805143f0b749387abadedf2a50313f58d22c91a0b91eccec784",
+      "size": 528973,
+      "source": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/APKINDEX.tar.gz"
+    },
+    {
+      "header_arch": "x86_64",
+      "identity": {
+        "arch": "x86_64",
+        "name": "musl",
+        "version": "1.2.6-r5"
+      },
+      "index_identity": "Q1oRjuYJTpSCcsQv7kl8lvM7EcccU=",
+      "kind": "package",
+      "name": "musl-1.2.6-r5.apk",
+      "sha256": "68a66da8e260dfc2b9e9e79ca7dc27a86761f2ef37ce528691e4f703fd8b004a",
+      "signer_key": "6165ee59.pub",
+      "size": 415529,
+      "source": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/musl-1.2.6-r5.apk"
+    },
+    {
+      "header_arch": "x86_64",
+      "identity": {
+        "arch": "x86_64",
+        "name": "musl-utils",
+        "version": "1.2.6-r5"
+      },
+      "index_identity": "Q1oRJega8K8TlRdt23xZICWp4QWpU=",
+      "kind": "package",
+      "name": "musl-utils-1.2.6-r5.apk",
+      "sha256": "d631fd288e7e80895ffa25afc0bd37ee56396c6c4a2cb0235503855f458531d2",
+      "signer_key": "6165ee59.pub",
+      "size": 13601,
+      "source": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/musl-utils-1.2.6-r5.apk"
+    },
+    {
+      "header_arch": "x86_64",
+      "identity": {
+        "arch": "x86_64",
+        "name": "ssl_client",
+        "version": "1.37.0-r35"
+      },
+      "index_identity": "Q1BDXIGgw1bF4rB09JWa7AATzYJMw=",
+      "kind": "package",
+      "name": "ssl_client-1.37.0-r35.apk",
+      "sha256": "80d68aab6e9dbab419e3c0b1db4ad09ba3bd383fcb70661508fc2f1a2625bbcf",
+      "signer_key": "6165ee59.pub",
+      "size": 4685,
+      "source": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/ssl_client-1.37.0-r35.apk"
+    },
+    {
+      "header_arch": "x86_64",
+      "identity": {
+        "arch": "x86_64",
+        "name": "zlib",
+        "version": "1.4-r0"
+      },
+      "index_identity": "Q14j+c5OMsvdJ78cidhOg7phxCkLw=",
+      "kind": "package",
+      "name": "zlib-1.4-r0.apk",
+      "sha256": "7b05bc778b8b25cd880835b40114182bd4d1581717504d0129c810c0a14291cb",
+      "signer_key": "6165ee59.pub",
+      "size": 56761,
+      "source": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/zlib-1.4-r0.apk"
+    }
+  ],
+  "platform": "linux/amd64",
+  "repository": {
+    "allowed_hosts": [
+      "dl-cdn.alpinelinux.org"
+    ],
+    "keys": [
+      "6165ee59.pub"
+    ],
+    "metadata": [
+      "main.tar.gz",
+      "community.tar.gz"
+    ],
+    "release": "3.24"
+  },
+  "schema": 2
+}

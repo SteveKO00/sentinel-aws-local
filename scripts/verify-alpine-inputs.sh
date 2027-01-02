@@ -26,6 +26,9 @@ reject_untrusted() {
 }
 
 case "$1" in
+  signer)
+    cat "/tmp/trust/$signer"
+    ;;
   indexes)
     for index in main.tar.gz community.tar.gz; do
       verify "$index"
