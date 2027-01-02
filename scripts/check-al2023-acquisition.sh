@@ -9,7 +9,8 @@ base='public.ecr.aws/amazonlinux/amazonlinux:2023@sha256:9e9af0f7601231ecd771b27
 evidence="${RUNNER_TEMP:?}/al2023-evidence"
 work=$(mktemp -d "$RUNNER_TEMP/al2023-acquisition.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT HUP INT TERM
-mkdir -p "$evidence" "$work/evidence"
+# Native libdnf opens its logfile while building the sack; create private parents first.
+mkdir -p "$evidence" "$work/evidence" "$work/cache" "$work/persist" "$work/logs"
 docker pull --platform linux/amd64 "$base"
 test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$base")" = linux/amd64
 printf 'source_commit=%s\nbase_reference=%s\nbase_image_id=%s\n' \

@@ -149,6 +149,8 @@ class AcquisitionTests(unittest.TestCase):
         for flag in ('--read-only', '--cap-drop ALL', '--security-opt no-new-privileges',
                      '--user "$(id -u):$(id -g)"'):
             self.assertIn(flag, wrapper)
+        for directory in ('cache', 'persist', 'logs'):
+            self.assertIn('"$work/' + directory + '"', wrapper)
         self.assertNotIn('--privileged', wrapper)
         self.assertNotIn('/var/run/docker.sock', wrapper)
 
