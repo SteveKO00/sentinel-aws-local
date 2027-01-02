@@ -1,6 +1,6 @@
 # STEP 04 — OS package supply chain: approved incremental plan and agent handoff
 
-Status on 02/01/2027 — M0, synthetic manifest/CAS, AL2023 acquisition and disposable CAS readback, and Alpine observed APK acquisition verified. M1 open pending independent approval, complete bundles, retention and restore. See [current evidence](STEP04-M1.4-vendor-evidence.md).
+Status on 02/01/2027 — M0, synthetic manifest/CAS, AL2023 acquisition and disposable CAS readback, and Alpine acquisition and separate local backup/restore verified. M1 open pending independent approval, complete bundles, retention and restore. See [current evidence](STEP04-M1.5-alpine-lock-review.md).
 Decision: user approved execution of the revised plan on 01/01/2027. This is a STEP 04 implementation plan, not a new architecture ADR. Preserve ADR-001/002.
 
 ## 1. Starting evidence and constraints
@@ -28,7 +28,7 @@ Build path never generates or rewrites approved locks. Update path fetches offic
 | Milestone | Deliverable | Exit condition | Status |
 | --- | --- | --- | --- |
 | M0 baseline | Native OS inventories, repo config, base identity, scanner comparison | Six runtime/tool images and three base families measured; any differences reviewed | PASS: A/B evidence read |
-| M1 lock schema and storage | Separate generator and verifier, immutable/content-addressed bundle proposal, trust model | Approved artifact manifest, stable storage/retrieval and negative tests; no auto-generation in builds | Partial. RPM CAS and APK acquisition verified. Reviewed locks and durable storage pending |
+| M1 lock schema and storage | Separate generator and verifier, immutable/content-addressed bundle proposal, trust model | Approved artifact manifest, stable storage/retrieval and negative tests; no auto-generation in builds | Partial. RPM CAS and Alpine CAS with local restore verified. Reviewed locks and durable storage pending |
 | M2 AL2023 candidate | Explicit repository release, RPM NEVRA/hash/signature closure, offline transaction | Match expected inventory, emulator health and regression, no unexpected package removal | Pending |
 | M3 Alpine Python | Lock APK transaction for Python family, context allowlist review | Offline OS install, Python locks/negative tamper and E2E intact | Pending |
 | M4 Alpine Terraform | Separate Alpine base lock for stock and combined Terraform builds | Same approved OS input and package result, preserve Go binary identity gates | Pending |
@@ -118,3 +118,9 @@ Next agent: inspect new CAS CI and completed c09483b regressions before further 
 [Vendor evidence and handoff](STEP04-M1.4-vendor-evidence.md) supersedes earlier pending acquisition notes. AL2023 d7792fa passed CI 53283235411 with 56 USTAR members and 52 RPM native rechecks on a fresh offline container. The sole file URI supported for base key provenance is a literal identifier in the AL2023 key entry. No manifest path is dereferenced. Alpine bf757da passed CI 53283719825, including four signed indexes and 8 + 10 APKs with distinct native and index architecture fields. [Historical checksum policy](STEP04-public-key-digest-finding.md) was explicitly authorized and tested on 3ed31af.
 
 Keep the update and build paths separate. Next, prepare separate Alpine candidate manifests and CAS comparisons against independently collected bytes, retaining the signed indexes, base key provenance and the two architecture fields. Check storage availability, redistribution obligations and backup recovery before any durable distribution decision. No shared release, approved lock, runtime transaction or M2 acceptance follows from these results.
+
+## 02/01/2027 · M1.5 local recovery
+
+[Review and recovery record](STEP04-M1.5-alpine-lock-review.md) supersedes earlier pending Alpine CAS notes. d022c71 and CI 53291106573 verified separate digest-pinned candidate inputs for the two Alpine families. Reports matched a separate Cloud run. Native checks use the key from the pinned base. The optional local simulation produced the expected upgrade lists with an apk preupgrade warning.
+
+The update command accepts independently pinned historical evidence ZIPs plus a directory of already acquired files and writes new candidate controls exclusively. It is separate from CI and restore. A different repository snapshot requires a new review. No build generates or consumes approved locks yet. Pending work includes explicit input review, distribution rights, retention, independent restore after machine loss, and later offline transaction tests.

@@ -78,3 +78,7 @@ python3 scripts/os_package_cas.py verify --store .local-os-packages \\
 ```
 
 Verify returns unique bundle directory; caller owns cleanup of that staging directory after use. Result explicitly says native_signatures_verified=false and transaction_replayed=false. Do not install real packages based on transport verification alone. Synthetic tests now mandatory in shared CI; actual test execution pending. No actual package archive produced or published, no release/tag/settings/permissions changed. Real storage/recovery and native trust prerequisites remain. See STATE and plan.
+
+## 02/01/2027 · Verified local Alpine storage boundary
+
+[CI 53291106573](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/53291106573) and Cloud verified two separate owner-controlled stores and fresh recovery after primary removal. [Runbook and input review](STEP04-M1.5-alpine-lock-review.md) describe the family-specific roots, descriptor pins, evidence, rejection controls and native trust. Local and CI storage share the original host's failure domain in each run. This is insufficient for a retention guarantee. Git contains candidate JSON only. No APK, index archive, release asset, token or CAS object is committed or uploaded to Actions. The next storage decision must address licensing, access, backup independence, retention and recovery from a new host.

@@ -6,7 +6,31 @@ STEP 01–03 DONE; STEP 04 IN PROGRESS. GitHub remains the source of truth. Full
 
 Read [AGENTS](../AGENTS.md), [ADR-002](adr/ADR-002.md), [OS plan](STEP04-os-package-locking-plan.md), [storage proposal](STEP04-os-package-storage-proposal.md), [M1.4 handoff](STEP04-M1.4-al2023-acquisition.md), [CI correction log](STEP04-M1.4-ci-fixes.md) and [acquisition evidence](STEP04-M1.4-acceptance.md).
 
-## Current evidence on dev
+## M1.5 on dev · Local Alpine recovery verified, input approval pending
+
+Executable [d022c71c6f895f9b9ce6f2159a4494f333c9cc18](https://github.com/SteveKO00/sentinel-aws-local/commit/d022c71c6f895f9b9ce6f2159a4494f333c9cc18). [Review packet, digests and restore procedure](STEP04-M1.5-alpine-lock-review.md) · [Alpine CI 53291106573](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/53291106573) PASS · [AL2023 regression 53291106529](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/53291106529) PASS.
+
+| Candidate | CAS | Cold verification | CI artifact |
+| --- | --- | --- | --- |
+| [Python v3.25](../locks/os/candidates/alpine-python/manifest.json) | 11 files, 5,109,760 bytes | 8 APKs and 2 signed indexes | 18461889773 |
+| [Terraform v3.24](../locks/os/candidates/alpine-terraform/manifest.json) | 13 files, 6,625,280 bytes | 10 APKs and 2 signed indexes | 18463071599 |
+
+Both jobs passed 38 tests and 5 recovery failure controls per family. The original temporary stores were removed after copying the verified objects. Fresh processes restored separate CAS directories and reverified the native signatures offline. Both ZIPs were downloaded and checked. All six reports matched the Cloud runs byte for byte. The AL2023 bundle report from 18462478124 matched 18459253600. Local OS unit suites passed 67/67. The documented restore commands also reproduced all four restore and verify reports.
+
+Local apk simulation selected the expected 8 and 10 upgrades. apk warned about a pending preupgrade, so actual execution and resulting inventories still need independent verification. Both descriptors remain unapproved. No package installation, runtime build input switch, redistribution or settings changes.
+
+### Final regression for d022c71
+
+[STEP03 53291106569](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/53291106569) PASS. Job 165035546708 passed TLS, 12 E2E checks, isolation and disposable restart, with a nonfatal pytest cache permission warning.
+
+| Emulator | Run | Local job | ZIP inspected |
+| --- | --- | --- | --- |
+| Default 1.0.1400 | [53291106549](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/53291106549) FAIL | 165035546516 | 18465530690 |
+| Candidate 1.0.1529 | [53291106612](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/53291106612) FAIL | 165035546843 | 18464807045 |
+
+Both jobs passed service quality, full-history Gitleaks, 58 Python wheel hashes, OPA 54/54, Terraform apply 2 + 21, E2E 12/12, recovery and persistence. Both downloaded ZIPs had 64 members, six SBOMs and zero HIGH/CRITICAL findings across six images. Baseline inventory matched M0. Only the emulator package version differed on the candidate. Both failed on two AWS-0123 MEDIUM findings and Worker KMS 30/36, with three unexpected DisableKey successes and three Enabled to Disabled mutations. S3 Control still returned EndpointConnectionError and delivery was unconfirmed after 30 seconds. No promotion.
+
+## Earlier M1.4 evidence
 
 [Detailed comparison and limits](STEP04-M1.4-vendor-evidence.md) · [Gitleaks approval](STEP04-public-key-digest-finding.md)
 
@@ -25,7 +49,7 @@ Read [AGENTS](../AGENTS.md), [ADR-002](adr/ADR-002.md), [OS plan](STEP04-os-pack
 | d7792fa | [53283235322](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/53283235322) PASS | [53283235366](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/53283235366) FAIL | 18462285247 |
 | bf757da | [53283719771](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/53283719771) PASS | [53283719806](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/53283719806) FAIL | 18461566638 |
 
-Latest executable bf757da, MVP local job 165012095941. Both service quality jobs and full-history secrets passed. Verified 58 wheel files across 56 releases, OPA 54/54, Terraform apply 2 + 21 resources, 12 E2E tests, six scans and SBOMs, recovery and persistence. STEP03 job 165012095402 had one nonfatal pytest cache permission warning. The MVP evidence ZIP SHA-256 was `c43798c959dc357b6faee78de5e16b0e4dfacb56ef83413146cd4da8859ccfb6`.
+Earlier executable bf757da, MVP local job 165012095941. Both service quality jobs and full-history secrets passed. Verified 58 wheel files across 56 releases, OPA 54/54, Terraform apply 2 + 21 resources, 12 E2E tests, six scans and SBOMs, recovery and persistence. STEP03 job 165012095402 had one nonfatal pytest cache permission warning. The MVP evidence ZIP SHA-256 was `c43798c959dc357b6faee78de5e16b0e4dfacb56ef83413146cd4da8859ccfb6`.
 
 All four follow-up ZIPs were downloaded and inspected. Each contained 64 members, six image scans with zero HIGH/CRITICAL findings and six SBOMs. The native inventories matched M0 on the default emulator. Only the emulator version differed on the candidate. All four runs had the same two failing local checks. The filesystem scan reported two AWS-0123 MEDIUM findings. Worker authorization matched 30/36 expected outcomes. DisableKey unexpectedly succeeded in all three cases and changed each key from Enabled to Disabled. S3 Control returned EndpointConnectionError and access-log delivery was unconfirmed after 30 seconds. No change to runtime roles or default emulator.
 
@@ -66,7 +90,7 @@ The owner approved the exact public checksum disposition with tests. One fingerp
 
 ## Remaining work and stop conditions
 
-- STEP04 and M1 remain open. No approved input lock, durable storage or backup restore, offline installation or reproducible image acceptance. AL2023 repository metadata has no verified signature. The CAS experiment used private temporary storage on a single runner.
-- Next, prepare separate Alpine candidate manifests and CAS checks using independently collected evidence. Preserve the signed index, package identity and native header distinction for busybox-binsh. Keep the Python and Terraform repositories separate. Review redistribution terms and storage options before proposing any publication. Do not infer approval from acquisition hashes or advance to M2.
+- STEP04 and M1 remain open. Local backup recovery passed for Alpine. Independent lock approval, durable off-host storage and restore, offline installation and image reproducibility remain open. AL2023 repository metadata has no verified signature. The CAS experiment used private temporary storage on a single runner.
+- Next, independently review each candidate descriptor in the M1.5 packet, including both architecture fields for busybox-binsh. Establish retention, independent backup and a clean-machine recovery exercise before durable storage acceptance. Review redistribution terms and storage options before proposing any publication. Do not infer approval from acquisition hashes or advance to M2.
 - Keep AWS-0123 MEDIUM x2, Worker DisableKey/state-mutation failures, S3 Control endpoint error and unconfirmed S3 log delivery visible. No role migration or emulator promotion.
 - Only dev. No main or force push. Release, tag, settings and permission changes still need separate authorization. Automation unchanged.

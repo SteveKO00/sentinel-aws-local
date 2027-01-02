@@ -45,3 +45,19 @@ Tính toàn vẹn, nguồn gốc, phân quyền và khả năng truy xuất là 
 **Bài học.** Chọn phép thử âm có kết quả đặc trưng. Từ chối vì thiếu khóa, sai chữ ký, sai digest và lỗi đọc file là các kết quả khác nhau. Cùng một báo cáo trên Cloud và CI vẫn chưa chứng minh cài đặt offline hoặc khả năng khôi phục lâu dài.
 
 **Regression.** Đã đọc bốn ZIP 18461750988, 18460334586, 18462285247 và 18461566638 của các run 53282857167, 53282857164, 53283235366 và 53283719806. Cả bốn đều có 6 scan, 6 SBOM, 0 HIGH/CRITICAL trên image, 2 AWS-0123 ở filesystem và 30/36 kiểm tra Worker đạt. Đối chiếu từng kết quả với worker_evidence.EXPECTED cho thấy cùng ba lần DisableKey thành công và ba thay đổi trạng thái ngoài dự kiến. Các workflow STEP03 đều đạt. [STATE](../STATE.md#follow-up-regression) liên kết từng commit và run.
+
+## 02/01/2027 · M1.5 · Hai CAS Alpine và diễn tập mất bản chính
+
+**Mục tiêu.** Chuẩn bị hai bộ lock để review và chứng minh có thể khôi phục từng họ độc lập với CDN.
+
+**Nguyên lý.** Hai tên file trỏ tới cùng inode vẫn dùng chung dữ liệu. Bản sao lưu cần byte riêng. Digest tham chiếu nằm trong Git, ngoài archive và descriptor được kiểm tra. Chính image gốc cung cấp khóa xác minh.
+
+**Triển khai.** Dùng ZIP M0 và M1.4b đã đối chiếu để dựng manifest mới. CI tải lại qua HTTPS, yêu cầu mọi byte khớp mốc thí nghiệm, nhập CAS tạm, kiểm tra chữ ký rồi tạo bản sao riêng. Sau khi dọn bản chính, tiến trình khác nhập vào thư mục riêng, kiểm chứng native trước khi đưa thư mục vào sử dụng. Lần đọc tiếp theo kiểm tra lại toàn bộ.
+
+**Gỡ lỗi.** Base Python có gói ảo .python-rundeps. Chỉ cho phép đúng identity đã biết trong hai inventory Python và giữ nguyên ràng buộc tên file. Kiểm tra trước khi commit phát hiện Gitleaks nhận nhầm tên file khóa công khai dài và hash ZIP đứng ngay cạnh tên service. Đã dùng tên file theo ID ngắn và tách bảng tên service khỏi bảng digest. Không đổi khóa, digest, lịch sử hoặc chính sách scanner. Một lần khôi phục hỏng phải để đường dẫn đích trống để lần thử tiếp theo có thể bắt đầu sạch.
+
+**Kiểm chứng.** d022c71, [53291106573](https://github.com/SteveKO00/sentinel-aws-local/actions/runs/53291106573). Hai ZIP 18461889773 và 18463071599 có đủ sáu báo cáo giống từng byte với bản local. Giả lập thiếu backup, hỏng backup, dùng nhầm họ, lỗi native và CAS bị sửa đều bị từ chối. AL2023 53291106529 cũng đạt sau khi dùng chung hàm pack. [Chi tiết review](../STEP04-M1.5-alpine-lock-review.md).
+
+**Bài học.** Khôi phục được trên cùng máy vẫn để ngỏ rủi ro mất cả máy. Mô phỏng đúng danh sách nâng cấp vẫn cần kiểm chứng cài thật vì có preupgrade của apk-tools. Trạng thái duyệt đầu vào, lưu trữ dài hạn và tái lập image cần bằng chứng riêng.
+
+**Regression d022c71.** STEP03 53291106569 đạt, cả 12 E2E đều qua. Hai run 53291106549 và 53291106612 vẫn thất bại. Đã đọc ZIP 18465530690 và 18464807045, đối chiếu inventory với M0 và từng kiểm tra Worker với EXPECTED. Hai AWS-0123 và 6 lỗi KMS vẫn chặn cả hai nhánh thử nghiệm. Không phát hiện sai lệch inventory ngoài phiên bản emulator dự kiến.
